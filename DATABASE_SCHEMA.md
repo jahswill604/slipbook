@@ -23,8 +23,12 @@ Migration: `20261219000001_tenant_core.sql`. Tests: `supabase/tests/tenant_isola
 - `is_vendor_member` and `is_vendor_owner` are `SECURITY DEFINER` with an empty `search_path`, so policies can check membership without recursing into RLS.
 - Platform admin access is not granted via RLS. It will go through the server-side service role with audit logging in Phase 11.
 
+### Verification
+
+Applied to the development Supabase project `slipbook` (`jvnakseduzhdtmanxjae`, eu-west-2) on 2026-12-19. `tenant_isolation.sql` returned `ALL TENANT ISOLATION TESTS PASSED` and left no rows behind. It covers cross-tenant read and write, owner vs staff, blocked direct inserts and role changes, blank names, and anon access.
+
 ### Known limitations
 
-- The isolation tests have been written but **not yet executed**. They need a Postgres with Supabase's `auth` schema and roles. Run them in a development project before merging.
+- The Supabase security advisor warns that `create_vendor`, `is_vendor_member` and `is_vendor_owner` are callable via `/rest/v1/rpc`. `create_vendor` is intended. The two helpers only report on the caller's own membership; moving them to a non-exposed schema is a possible later hardening.
 - No limit yet on how many vendors one user can create. Rate limiting is planned with the auth and API work.
 - Vendor category, profile and settings belong to Phase 4.
