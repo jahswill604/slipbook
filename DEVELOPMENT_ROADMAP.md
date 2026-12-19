@@ -7,8 +7,8 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Repo and design audit, architecture docs, roadmap | Done |
-| 1 | Foundation: Next.js scaffold, config, design tokens, shared components, routing, error handling, logging, CI | In progress (tasks 1 to 3 done) |
-| 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | Not started |
+| 1 | Foundation: Next.js scaffold, config, design tokens, shared components, routing, error handling, logging, CI | Done |
+| 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | In progress (tasks 1 and 2 done) |
 | 3 | Auth: register, login, logout, password reset, sessions, protected routes | Not started |
 | 4 | Vendor management: registration, categories, profile, membership, settings | Not started |
 | 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | Not started |
@@ -25,7 +25,13 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 - Task 1 (done): Next.js and TypeScript scaffold, Vitest, brand config, GitHub Actions CI.
 - Task 2 (done): design tokens and shared Button, Input, Card, Badge components.
 - Task 3 (done): typed environment validation, redacting structured logger, error, global-error and not-found screens, server error logging, health route, route table.
-- Remaining before Phase 2: none planned. Route groups (public, auth, app, admin), navigation and the app shell are created in the phases that add their pages (3, 4, 8, 10, 11), because a group with no real pages would be a non-functional placeholder.
+- Route groups (public, auth, app, admin), navigation and the app shell are created in the phases that add their pages (3, 4, 8, 10, 11), because a group with no real pages would be a non-functional placeholder.
+
+## Phase 2 tasks
+
+- Task 1 (done): `vendors`, `vendor_members`, RLS, `create_vendor()`, tenant isolation tests.
+- Task 2 (done): `audit_logs`, private storage buckets and policies, storage and audit tests.
+- Open before Phase 2 closes: run the SQL tests in CI against a throwaway database, and wire a Supabase client and typed env keys into the app (needed by Phase 3).
 
 ## Decisions log
 
@@ -35,6 +41,8 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 2026-12-19 | Email and password login only in V1 | Phone login needs a paid SMS provider; design shows email-or-phone, so the phone option is deferred |
 | 2026-12-19 | No Export or Add Customer buttons in V1 | Not in the V1 feature list in the product brief |
 | 2026-12-19 | PDF via @react-pdf/renderer | Works on serverless without a headless browser |
+| 2026-12-19 | Platform admin is not an RLS role | Admin access goes through the server-side service role with audit logging (Phase 11), so no untested privileged policy exists |
+| 2026-12-19 | Audit log has no foreign keys and is append-only | History must survive vendor deletion and cannot be edited, even by the service role |
 
 ## Screens in the design versus gaps
 
