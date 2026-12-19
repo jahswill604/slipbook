@@ -8,8 +8,8 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 |---|---|---|
 | 0 | Repo and design audit, architecture docs, roadmap | Done |
 | 1 | Foundation: Next.js scaffold, config, design tokens, shared components, routing, error handling, logging, CI | Done |
-| 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | In progress (tasks 1 to 3 done, tasks 4 and 5 open) |
-| 3 | Auth: register, login, logout, password reset, sessions, protected routes | Not started |
+| 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | In progress (tasks 1 to 3 done, task 4 open) |
+| 3 | Auth: register, login, logout, password reset, sessions, protected routes | In progress (task 1 done: Supabase clients) |
 | 4 | Vendor management: registration, categories, profile, membership, settings | Not started |
 | 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | Not started |
 | 6 | Receipt ingestion: upload UI, private storage, validation, jobs, status | Not started |
@@ -32,9 +32,14 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 - Task 1 (done): `vendors`, `vendor_members`, RLS, `create_vendor()`, tenant isolation tests.
 - Task 2 (done): `audit_logs`, private storage buckets and policies, storage and audit tests.
 - Task 3 (done): validated public Supabase env (`src/lib/supabase/public-env.ts`); rejects secret and service-role keys.
-- Task 4 (open): Supabase browser and server client helpers (`@supabase/supabase-js`, `@supabase/ssr`). Needed by Phase 3. Requires a `package-lock.json` update, so it must be built where `npm install` can run.
-- Task 5 (open): run the SQL isolation tests in CI against a throwaway local Supabase database.
+- Task 4 (open): run the SQL isolation tests in CI against a throwaway local Supabase database.
 - Not yet created, by design: receipts, customers, templates, jobs and related tables. They are added in the phases that use them (5, 6, 7, 10), each with its own migration, RLS policies and isolation tests.
+
+## Phase 3 tasks
+
+- Task 1 (done, PR #4): Supabase browser client (`src/lib/supabase/client.ts`) and server client (`src/lib/supabase/server.ts`) using `@supabase/supabase-js` and `@supabase/ssr`, with unit tests. Public key only; a new server client is created per request.
+- Open follow-up: `package-lock.json` was not regenerated after the two new dependencies were added. Run `npm install` locally and commit the lockfile. CI uses `npm install`, so it still passes, but installs are not reproducible until this is done.
+- Open follow-up: the session-refresh proxy referenced in the `server.ts` comment does not exist yet. It must be added with login in this phase, otherwise sessions will not refresh reliably.
 
 ## Decisions log
 
