@@ -1,18 +1,36 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-}
+/* Design tokens. Values come from the supplied design board (DESIGN_SYSTEM.md).
+   The *-text tokens and primary-hover are darker variants added so small text
+   meets WCAG AA contrast on tinted backgrounds. */
+@theme {
+  --color-brand: #0b1f4b;
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-accent: #10b981;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: #f8fafc;
+  --color-surface: #ffffff;
+  --color-foreground: #0f172a;
+  --color-muted: #64748b;
+  --color-border: #e2e8f0;
+
+  --color-success: #16a34a;
+  --color-warning: #f59e0b;
+  --color-error: #dc2626;
+  --color-info: #2563eb;
+
+  --color-success-text: #166534;
+  --color-warning-text: #92400e;
+  --color-error-text: #991b1b;
+  --color-info-text: #1e40af;
+
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 0.75rem;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--color-background);
+  color: var(--color-foreground);
   font-family: var(--font-sans);
 }

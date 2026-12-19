@@ -2,5 +2,6 @@
 
 ## Unreleased
 
+- Phase 1 (task 2): design tokens (Tailwind theme) and shared Button, Input, Card and Badge components with tests. Added darker `*-text` colour tokens and `primary-hover` so small text meets WCAG AA contrast; these are not in the design board.
 - Phase 1 (task 1): Next.js, TypeScript and Tailwind scaffold, Vitest, brand config, Inter font. CI workflow pending (see handoff).
 - Phase 0: architecture, roadmap, security, integrations and design-system documents.
