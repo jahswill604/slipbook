@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phase 2 (task 1, on branch `phase-2-tenant-core`, tests not yet run): `vendors` and `vendor_members` with forced RLS, definer helpers, `create_vendor()`, least-privilege grants, and a SQL tenant-isolation test script.
 - Phase 1 (task 3): typed server env validation (`APP_ENV`, `LOG_LEVEL`), JSON logger that redacts sensitive keys, route and global error screens, 404 screen, server error logging via `instrumentation.ts` (no messages, queries or headers), `/api/health` liveness route, route table. CI is green on main.
 - Phase 1 (task 2): design tokens (Tailwind theme) and shared Button, Input, Card and Badge components with tests. Added darker `*-text` colour tokens and `primary-hover` so small text meets WCAG AA contrast; these are not in the design board.
 - Phase 1 (task 1): Next.js, TypeScript and Tailwind scaffold, Vitest, brand config, Inter font. CI workflow pending (see handoff).
