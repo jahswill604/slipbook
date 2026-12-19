@@ -1,0 +1,21 @@
+# Local Supabase configuration, used only by the Supabase CLI (local dev and CI).
+# It contains no secrets. Hosted project settings are managed in the Supabase dashboard.
+
+project_id = "slipbook"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[storage]
+enabled = true
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
