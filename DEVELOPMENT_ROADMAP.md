@@ -6,8 +6,8 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Repo and design audit, architecture docs, roadmap | In review |
-| 1 | Foundation: Next.js scaffold, config, design tokens, shared components, routing, error handling, logging, CI | Not started |
+| 0 | Repo and design audit, architecture docs, roadmap | Done |
+| 1 | Foundation: Next.js scaffold, config, design tokens, shared components, routing, error handling, logging, CI | In progress (tasks 1 to 3 done) |
 | 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | Not started |
 | 3 | Auth: register, login, logout, password reset, sessions, protected routes | Not started |
 | 4 | Vendor management: registration, categories, profile, membership, settings | Not started |
@@ -20,9 +20,12 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 11 | Administration: dashboard, vendors, usage, jobs, audit | Not started |
 | 12 | Production readiness: security review, isolation tests, performance, backup and recovery, accessibility, deployment | Not started |
 
-## First tasks
+## Phase 1 tasks
 
-- Phase 1, task 1: Next.js and TypeScript scaffold with lint, type check, test runner and a GitHub Actions CI workflow.
+- Task 1 (done): Next.js and TypeScript scaffold, Vitest, brand config, GitHub Actions CI.
+- Task 2 (done): design tokens and shared Button, Input, Card, Badge components.
+- Task 3 (done): typed environment validation, redacting structured logger, error, global-error and not-found screens, server error logging, health route, route table.
+- Remaining before Phase 2: none planned. Route groups (public, auth, app, admin), navigation and the app shell are created in the phases that add their pages (3, 4, 8, 10, 11), because a group with no real pages would be a non-functional placeholder.
 
 ## Decisions log
 
