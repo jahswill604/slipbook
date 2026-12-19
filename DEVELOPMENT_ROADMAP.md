@@ -9,7 +9,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 0 | Repo and design audit, architecture docs, roadmap | Done |
 | 1 | Foundation: Next.js scaffold, config, design tokens, shared components, routing, error handling, logging, CI | Done |
 | 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | Done (tasks 1 to 4) |
-| 3 | Auth: register, login, logout, password reset, sessions, protected routes | In progress (task 1 done: Supabase clients) |
+| 3 | Auth: register, login, logout, password reset, sessions, protected routes | In progress (tasks 1 to 3 done: clients, session proxy, register and login) |
 | 4 | Vendor management: registration, categories, profile, membership, settings | Not started |
 | 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | Not started |
 | 6 | Receipt ingestion: upload UI, private storage, validation, jobs, status | Not started |
@@ -39,8 +39,11 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 ## Phase 3 tasks
 
 - Task 1 (done, PR #4): Supabase browser client (`src/lib/supabase/client.ts`) and server client (`src/lib/supabase/server.ts`) using `@supabase/supabase-js` and `@supabase/ssr`, with unit tests. Public key only; a new server client is created per request.
-- Open follow-up: `package-lock.json` was not regenerated after the two new dependencies were added. Run `npm install` locally and commit the lockfile. CI uses `npm install`, so it still passes, but installs are not reproducible until this is done.
-- Open follow-up: the session-refresh proxy referenced in the `server.ts` comment does not exist yet. It must be added with login in this phase, otherwise sessions will not refresh reliably.
+- Task 2 (done, PR #9): session-refresh proxy (`src/proxy.ts`).
+- Task 3 (this PR): email and password registration (`/register`) and login (`/login`), `/auth/confirm` for the emailed link, validation, same-site redirect guard. Email confirmation is required.
+- Remaining in this phase: password reset and set-new-password, logout (needs an authenticated page to host it), protected routes and redirect to login.
+- Hosted Supabase configuration required for task 3 (dashboard, not in code): turn on "Confirm email"; set Site URL to the production URL; add `<site>/auth/confirm` (and the Vercel preview pattern if previews are used) to Redirect URLs; configure a real SMTP provider before the pilot because the built-in mailer is heavily rate limited.
+- Open follow-up: confirm `package-lock.json` includes `@supabase/ssr` and `@supabase/supabase-js`; if not, run `npm install` locally and commit it.
 
 ## Decisions log
 
@@ -52,6 +55,8 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 2026-12-19 | PDF via @react-pdf/renderer | Works on serverless without a headless browser |
 | 2026-12-19 | Platform admin is not an RLS role | Admin access goes through the server-side service role with audit logging (Phase 11), so no untested privileged policy exists |
 | 2026-12-19 | Audit log has no foreign keys and is append-only | History must survive vendor deletion and cannot be edited, even by the service role |
+| 2026-12-19 | Email confirmation required before first login | Stops registration with an address the person does not own |
+| 2026-12-19 | Login shows one generic error for bad credentials | Prevents the form being used to discover which emails have accounts |
 
 ## Screens in the design versus gaps
 
