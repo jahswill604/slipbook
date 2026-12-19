@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phase 3 (task 1): added `@supabase/supabase-js` and `@supabase/ssr`, plus a browser client (`createSupabaseBrowserClient`) and a per-request server client (`createSupabaseServerClient`) with cookie-based sessions. Both use only the publishable key, so RLS applies. Generated database types, the session-refresh proxy and the auth screens come in later tasks.
 - Phase 2 (task 3): validated public Supabase config (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) in `src/lib/supabase/public-env.ts`, which rejects secret and service-role keys and never echoes values. No new dependencies; the Supabase client itself arrives with auth in Phase 3.
 - Phase 2 (task 2): append-only `audit_logs` (owner-readable, server-write only), three private storage buckets with vendor-scoped policies, and `create_vendor` now logs `vendor.created`. Applied to the dev Supabase project; storage and audit tests pass.
 - Phase 2 (task 1): `vendors` and `vendor_members` with forced RLS, definer helpers, `create_vendor()`, least-privilege grants, and a SQL tenant-isolation test script. Applied to the dev Supabase project; isolation tests pass.
