@@ -1,0 +1,61 @@
+name: DB tests
+
+# Applies every migration to a throwaway local Supabase database and runs the
+# SQL security tests in supabase/tests. It never touches a hosted project.
+#
+# STAGED: move this file to .github/workflows/db-tests.yml to activate it.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/db-tests.yml"
+  pull_request:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/db-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  db-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Starting the stack applies supabase/migrations automatically.
+      # Services the tests do not need are excluded to keep the run fast.
+      - name: Start local Supabase
+        run: supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,realtime,supavisor,postgres-meta
+
+      - name: Run SQL tests
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(supabase/tests/*.sql)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No test files found in supabase/tests"
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            echo "=== $f"
+            out=$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$f" 2>&1) || { echo "$out"; exit 1; }
+            echo "$out"
+            if ! echo "$out" | grep -q "PASSED"; then
+              echo "::error::$f finished without a PASSED result row"
+              exit 1
+            fi
+          done
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
