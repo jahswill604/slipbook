@@ -8,7 +8,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 |---|---|---|
 | 0 | Repo and design audit, architecture docs, roadmap | Done |
 | 1 | Foundation: Next.js scaffold, config, design tokens, shared components, routing, error handling, logging, CI | Done |
-| 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | In progress (tasks 1 and 2 done) |
+| 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | In progress (tasks 1 to 3 done, tasks 4 and 5 open) |
 | 3 | Auth: register, login, logout, password reset, sessions, protected routes | Not started |
 | 4 | Vendor management: registration, categories, profile, membership, settings | Not started |
 | 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | Not started |
@@ -31,7 +31,10 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 
 - Task 1 (done): `vendors`, `vendor_members`, RLS, `create_vendor()`, tenant isolation tests.
 - Task 2 (done): `audit_logs`, private storage buckets and policies, storage and audit tests.
-- Open before Phase 2 closes: run the SQL tests in CI against a throwaway database, and wire a Supabase client and typed env keys into the app (needed by Phase 3).
+- Task 3 (done): validated public Supabase env (`src/lib/supabase/public-env.ts`); rejects secret and service-role keys.
+- Task 4 (open): Supabase browser and server client helpers (`@supabase/supabase-js`, `@supabase/ssr`). Needed by Phase 3. Requires a `package-lock.json` update, so it must be built where `npm install` can run.
+- Task 5 (open): run the SQL isolation tests in CI against a throwaway local Supabase database.
+- Not yet created, by design: receipts, customers, templates, jobs and related tables. They are added in the phases that use them (5, 6, 7, 10), each with its own migration, RLS policies and isolation tests.
 
 ## Decisions log
 
