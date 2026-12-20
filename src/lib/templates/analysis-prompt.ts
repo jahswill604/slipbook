@@ -7,7 +7,7 @@
  * still untrusted: it is checked by the template validator before it is used.
  *
  * The model runs in non-strict JSON Schema mode, so it can leave out fields the
- * schema marks optional. Rules 12 to 15 name the fields the validator requires on
+ * schema marks optional. Rules 12 to 17 name the fields the validator requires on
  * every element, and the example shows the exact shape of one header item.
  */
 
@@ -32,7 +32,15 @@ export const TEMPLATE_ANALYSIS_PROMPT = [
   "13. Every text element MUST have exactly one of: text (the wording copied exactly as printed) or binding (for the serial number only). An element with neither is invalid, so leave it out instead.",
   "14. Every element, column, field and total whose source is seen MUST have provenance.sourceRegion with x, y, w and h, as fractions of the image. If you cannot give a region, set source to inferred and lower the confidence.",
   "15. Every element MUST have key, kind, box and provenance (source and confidence). Put each phone number, the address and the business name in separate elements, each with its own role.",
+  "16. A printed serial number such as No. 0001 or N 0001 MUST be one text element with role serial_number and binding invoice_number, and NO text field. Never leave it without the binding.",
+  "17. The totals list MUST contain one line with totalKind total, whose label is the printed word for the total (for example TOTAL), with its box and provenance. If the form prints Amount in Words, add a second line with totalKind amount_in_words. Never return an empty totals list.",
   "",
   "Example of one valid header element (shape only; never copy its values):",
   '{"key":"business_name","kind":"text","role":"business_name","text":"<the printed name>","box":{"x":0.05,"y":0.04,"w":0.5,"h":0.06},"provenance":{"source":"seen","confidence":0.9,"sourceRegion":{"x":0.05,"y":0.04,"w":0.5,"h":0.06}}}',
+  "",
+  "Example of the serial number element (shape only):",
+  '{"key":"invoice_number","kind":"text","role":"serial_number","binding":"invoice_number","box":{"x":0.7,"y":0.1,"w":0.25,"h":0.04},"provenance":{"source":"seen","confidence":0.9,"sourceRegion":{"x":0.7,"y":0.1,"w":0.25,"h":0.04}}}',
+  "",
+  "Example of the total line (shape only):",
+  '{"key":"total","label":"<the printed word>","totalKind":"total","box":{"x":0.6,"y":0.85,"w":0.35,"h":0.04},"provenance":{"source":"seen","confidence":0.9,"sourceRegion":{"x":0.6,"y":0.85,"w":0.35,"h":0.04}}}',
 ].join("\n");
