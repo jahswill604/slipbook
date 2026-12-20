@@ -17,7 +17,7 @@ Status: proposed in Phase 0, pending approval of each phase.
 |---|---|---|
 | Frontend | Next.js (App Router), React, TypeScript, Tailwind | Mobile-first |
 | Database | Supabase Postgres | RLS on every vendor-owned table |
-| Auth | Supabase Auth | Email and password for V1 (phone login deferred, see roadmap decisions) |
+| Auth | Clerk | Email and password for V1 (phone login deferred, see roadmap decisions). Supabase accepts the Clerk session token as a third-party auth provider, so RLS sees the Clerk user id |
 | Files | Supabase Storage | Private buckets, signed URLs only |
 | Jobs | Supabase Queues (pgmq) plus a worker route/Edge Function | Retries, visibility timeout, dead-letter |
 | AI | OpenAI vision model behind an adapter | Output validated with Zod |

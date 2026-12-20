@@ -17,6 +17,14 @@ Status: Phase 0 threat model and planned controls. Controls are marked implement
 | Sensitive data in logs | Structured logging with redaction, no customer names, phones or emails in logs |
 | Webhook spoofing (future) | Signature verification before any processing |
 
+## Authentication and sessions
+
+- Users sign in with Clerk. The Supabase clients send the Clerk session token, so Row Level Security evaluates the real user (`current_user_id()` reads the token's `sub`).
+- `src/proxy.ts` only makes the session available. It never decides access. Every protected page, route handler and server action must call `requireUserId()` (`src/lib/auth/session.ts`). A check in a layout alone is not enough.
+- `CLERK_SECRET_KEY` is server-only and must never be prefixed `NEXT_PUBLIC_`. CI uses format-valid placeholder keys, not real ones.
+- Known limitation: signed-out requests to a protected page get the static shell with status 200 and a streamed redirect (Partial Prerendering). No protected content is sent. API routes and server actions must return 401 themselves.
+- Not yet verified with a real Clerk instance. Supabase's own email sign-up must be switched off once Clerk is live (see the roadmap).
+
 ## Logging rules and known limitation
 
 - Use `getLogger()` from `src/lib/logger.ts`. It redacts by key name (customer, phone, email, address, token, password, authorization and similar) and logs only the type of an `Error`, never its message.
