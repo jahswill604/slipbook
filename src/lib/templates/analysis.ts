@@ -101,6 +101,23 @@ export function prepareSampleImage(bytes: Uint8Array): PreparedImage {
   return { ok: false, failureCode: "unsupported_type" };
 }
 
+/**
+ * Writes why an analysis failed so a bad run can be diagnosed from the logs. It holds the
+ * adapter error code and the validator's field-level issues only. Issues name fields and
+ * problems, never the offending values (see ValidationResult), and nothing from the image
+ * or the model's text is included.
+ */
+function logAnalysisFailure(error: AiError): void {
+  console.error(
+    JSON.stringify({
+      event: "template_analysis_failed",
+      aiCode: error.code,
+      retryable: error.retryable,
+      issues: (error.issues ?? []).slice(0, 10).map((issue) => issue.slice(0, 160)),
+    }),
+  );
+}
+
 /** One attempt to analyse a sample. Never throws; never returns unvalidated data. */
 export async function analyseSampleImage(
   provider: AiProvider,
@@ -121,6 +138,7 @@ export async function analyseSampleImage(
   }
 
   if (!result.ok) {
+    logAnalysisFailure(result.error);
     return fallbackOutcome(failureCodeFor(result.error), result.error.retryable);
   }
 
