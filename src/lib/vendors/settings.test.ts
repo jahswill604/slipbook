@@ -2,60 +2,37 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Result = { data: unknown; error: unknown };
 
-const { calls, setResult } = vi.hoisted(() => {
-  const calls: Array<[string, unknown[]]> = [];
-  let result: { data: unknown; error: unknown } = { data: [], error: null };
-  const chain: Record<string, unknown> = {};
-  for (const method of ["select", "eq", "limit"]) {
-    chain[method] = (...args: unknown[]) => {
-      calls.push([method, args]);
-      return chain;
-    };
-  }
-  chain.then = (resolve: (value: Result) => unknown) => resolve(result);
-  return {
-    calls,
-    setResult: (value: Result) => {
-      result = value;
-    },
-    createSupabaseServerClient: vi.fn(async () => ({
-      from: (...args: unknown[]) => {
-        calls.push(["from", args]);
-        return chain;
-      },
-    })),
-  };
-});
-
-vi.mock("@/lib/supabase/server", () => ({
-  createSupabaseServerClient: async () => ({
-    from: (...args: unknown[]) => {
-      calls.push(["from", args]);
-      // Rebuilt on each call so the chain below is the one the code awaits.
-      const chain: Record<string, unknown> = {};
-      for (const method of ["select", "eq", "limit"]) {
-        chain[method] = (...inner: unknown[]) => {
-          calls.push([method, inner]);
-          return chain;
-        };
-      }
-      chain.then = (resolve: (value: Result) => unknown) => resolve(currentResult());
-      return chain;
-    },
-  }),
+const mock = vi.hoisted(() => ({
+  calls: [] as Array<[string, unknown[]]>,
+  result: { data: [], error: null } as { data: unknown; error: unknown },
 }));
 
-let stored: Result = { data: [], error: null };
-function currentResult(): Result {
-  return stored;
-}
+vi.mock("@/lib/supabase/server", () => ({
+  // The client is a plain object: the query chain is thenable, so returning it
+  // from an async function would resolve it instead of handing it back.
+  createSupabaseServerClient: async () => {
+    const chain: Record<string, unknown> = {};
+    for (const method of ["select", "eq", "limit"]) {
+      chain[method] = (...args: unknown[]) => {
+        mock.calls.push([method, args]);
+        return chain;
+      };
+    }
+    chain.then = (resolve: (value: Result) => unknown) => resolve(mock.result);
+    return {
+      from: (...args: unknown[]) => {
+        mock.calls.push(["from", args]);
+        return chain;
+      },
+    };
+  },
+}));
 
 import { getVendorProfile } from "./settings";
 
 beforeEach(() => {
-  calls.length = 0;
-  stored = { data: [], error: null };
-  setResult(stored);
+  mock.calls.length = 0;
+  mock.result = { data: [], error: null };
 });
 
 describe("getVendorProfile", () => {
@@ -65,14 +42,14 @@ describe("getVendorProfile", () => {
 
   it("asks for the profile columns of exactly that vendor", async () => {
     await getVendorProfile("v1");
-    expect(calls).toContainEqual(["from", ["vendors"]]);
-    expect(calls).toContainEqual(["select", ["name, category_code, phone, address"]]);
-    expect(calls).toContainEqual(["eq", ["id", "v1"]]);
-    expect(calls).toContainEqual(["limit", [1]]);
+    expect(mock.calls).toContainEqual(["from", ["vendors"]]);
+    expect(mock.calls).toContainEqual(["select", ["name, category_code, phone, address"]]);
+    expect(mock.calls).toContainEqual(["eq", ["id", "v1"]]);
+    expect(mock.calls).toContainEqual(["limit", [1]]);
   });
 
   it("maps a complete row", async () => {
-    stored = {
+    mock.result = {
       data: [
         {
           name: "TecFone",
@@ -92,7 +69,7 @@ describe("getVendorProfile", () => {
   });
 
   it("maps missing optional values to null", async () => {
-    stored = {
+    mock.result = {
       data: [{ name: "Old Shop", category_code: null, phone: null, address: null }],
       error: null,
     };
@@ -105,7 +82,7 @@ describe("getVendorProfile", () => {
   });
 
   it("throws on a database error instead of reporting no profile", async () => {
-    stored = { data: null, error: { code: "XX000", message: "boom" } };
+    mock.result = { data: null, error: { code: "XX000", message: "boom" } };
     await expect(getVendorProfile("v1")).rejects.toThrow();
   });
 });
