@@ -10,6 +10,7 @@ export const ROUTES = {
   dashboard: "/dashboard",
   onboarding: "/onboarding",
   settings: "/settings",
+  invoiceDetails: "/settings/invoice-details",
   templateSample: "/template/sample",
   health: "/api/health",
 } as const;

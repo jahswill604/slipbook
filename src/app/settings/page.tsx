@@ -47,6 +47,19 @@ export default async function SettingsPage() {
             />
           </div>
         </Card>
+        <Card className="p-6">
+          <h2 className="text-lg font-semibold text-foreground">Invoice details</h2>
+          <p className="mt-1 text-sm text-muted">
+            Email, tagline, extra phone numbers, payment details and footer note for your
+            invoices.
+          </p>
+          <Link
+            href={ROUTES.invoiceDetails}
+            className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
+          >
+            Edit invoice details
+          </Link>
+        </Card>
       </div>
     </main>
   );
