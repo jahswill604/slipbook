@@ -154,6 +154,16 @@ describe("updateBusinessProfileAction", () => {
     expect(h.revalidatePath).not.toHaveBeenCalled();
   });
 
+  it("tells a suspended business its details cannot be changed", async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { code: "55000", message: "vendor is suspended" } });
+    const result = await updateBusinessProfileAction(initialSettingsState, form());
+    expect(result.formError).toMatch(/suspended/i);
+    expect(result.errors).toEqual({});
+    expect(result.saved).toBeUndefined();
+    expect(h.log.warn).toHaveBeenCalled();
+    expect(h.revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("maps a database validation rejection to its field", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "22023", message: "unknown category" } });
     const result = await updateBusinessProfileAction(initialSettingsState, form());

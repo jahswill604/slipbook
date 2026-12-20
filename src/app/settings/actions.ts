@@ -97,6 +97,16 @@ export async function updateBusinessProfileAction(
         formError: "Only the business owner can change these details.",
       };
     }
+    if (error.code === "55000") {
+      // The platform admin has suspended this business.
+      log.warn("update_vendor_profile refused a suspended vendor", { code: error.code });
+      return {
+        attempt,
+        errors: {},
+        formError:
+          "This business account is suspended, so its details cannot be changed right now. Please contact support.",
+      };
+    }
     if (error.code === "22023") {
       const field = fieldForRejection(error.message ?? "");
       if (field) return { attempt, errors: { [field]: "Check this and try again." } };
