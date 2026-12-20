@@ -63,6 +63,21 @@ export default async function SettingsPage() {
             Manage logo and contact details
           </Link>
         </Card>
+        <Card className="p-6">
+          <h2 className="text-lg font-semibold text-foreground first-letter:uppercase">
+            {DOCUMENT_LABEL.singular} details
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Extra phone numbers, tax or registration number, payment details, footer note and
+            currency for your {DOCUMENT_LABEL.plural}.
+          </p>
+          <Link
+            href={ROUTES.invoiceDetails}
+            className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
+          >
+            Edit {DOCUMENT_LABEL.singular} details
+          </Link>
+        </Card>
       </div>
     </main>
   );
