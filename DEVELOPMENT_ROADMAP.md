@@ -11,12 +11,12 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | Done (tasks 1 to 4) |
 | 3 | Auth with Clerk: sign-in, sign-up, logout, password reset, sessions, protected routes | Done (verified live on the dev project, see HANDOFF.md) |
 | 4 | Vendor management: registration, categories, profile, membership, settings | In progress (tasks 1 to 3 done and most audit follow-ups merged; staff membership not started) |
-| 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | Not started |
-| 6 | Receipt ingestion: upload UI, private storage, validation, jobs, status | Not started |
+| 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | In progress (task 1 sample upload and task 1b invoice wording built, awaiting review) |
+| 6 | Invoice ingestion: upload UI, private storage, validation, jobs, status | Not started |
 | 7 | AI extraction: adapter, structured output, validation, uncertainty, duplicates | Not started |
 | 8 | Review and approval UI | Not started |
 | 9 | PDF generation, preview, download, version preservation | Not started |
-| 10 | Receipt and customer libraries | Not started |
+| 10 | Invoice and customer libraries | Not started |
 | 11 | Administration: dashboard, vendors, usage, jobs, audit | Not started |
 | 12 | Production readiness: security review, isolation tests, performance, backup and recovery, accessibility, deployment | Not started |
 
@@ -34,7 +34,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 - Task 3 (done): validated public Supabase env (`src/lib/supabase/public-env.ts`); rejects secret and service-role keys.
 - Task 4 (done): `DB tests` workflow (`.github/workflows/db-tests.yml`) starts a throwaway local Supabase stack, applies all migrations and runs `supabase/tests/*.sql`. See `TESTING.md`.
 - Open follow-up: pin the Supabase CLI version in `db-tests.yml` (still `latest` until the owner edits the workflow by hand; the integration used for pull requests cannot change workflow files. Use 3.7.0, the version of the last green run).
-- Not yet created, by design: receipts, customers, templates, jobs and related tables. They are added in the phases that use them (5, 6, 7, 10), each with its own migration, RLS policies and isolation tests.
+- Not yet created, by design: invoices, customers, templates, jobs and related tables. They are added in the phases that use them (5, 6, 7, 10), each with its own migration, RLS policies and isolation tests.
 
 ## Phase 3 tasks
 
@@ -54,11 +54,30 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 
 - Task 1 (done, PR #13): `vendor_categories`, vendor `category_code`, `phone` and `address`, owner edit rights on those columns and `name`, four-argument `create_vendor`, SQL tests.
 - Task 2 (done, PR #14): `/onboarding` (business details, then business type), `createBusinessAction`, shared profile validation with E.164 phone normalisation (`src/lib/vendors/profile.ts`), membership lookup (`src/lib/vendors/membership.ts`), dashboard redirect for users with no business. One business per account in V1.
-- Task 3 (done, PR #17, test fix PR #18): `/settings` business profile page. Owners edit name, category, phone and address through the audited `update_vendor_profile()` function (migration `20261220000003_update_vendor_profile.sql`); staff see the details read-only. Direct `UPDATE` on `vendors` is revoked from clients. Other settings tabs in the design (Receipt Template, Account Settings, Usage & Plan) are not built yet and are not shown.
+- Task 3 (done, PR #17, test fix PR #18): `/settings` business profile page. Owners edit name, category, phone and address through the audited `update_vendor_profile()` function (migration `20261220000003_update_vendor_profile.sql`); staff see the details read-only. Direct `UPDATE` on `vendors` is revoked from clients. Other settings tabs in the design (Invoice Template, Account Settings, Usage & Plan) are not built yet and are not shown.
 - Not started: vendor membership (staff invites, role changes, removal). The roadmap lists staff invite as a missing screen to design first.
 - Task 4 audit follow-ups (done): PR #19 adds a partial unique index so one user can own only one business (migration `20261220000005_one_owner_membership.sql`, applied to the dev project, test `vendor_one_owner.sql`); the onboarding action sends a unique violation to the dashboard. PR #20 added `DEPLOYMENT.md` and `API_DOCUMENTATION.md`. PR #21 added Dependabot.
 - Open follow-up: end-to-end check of `/settings` on live Clerk (owner edit, staff read-only).
 - Open follow-up: `vendors.status` is still `pending` for every new business and there is no screen or process to activate one yet (Phase 11, manual pilot activation).
+
+## Phase 5 tasks
+
+- Task 1 (built, branch `feat/phase-5-sample-upload`): invoice sample upload. Migration `20261220000006_template_samples.sql`, `/template/sample`, signed-URL upload, byte-level file check, SQL and Vitest tests. Pending vendors may upload; suspended vendors may not.
+- Task 1b (built, branch `feat/phase-5-invoice-wording`): on-screen wording says "invoice", driven by `DOCUMENT_LABEL` in `src/config/brand.ts`. No database renames.
+- Task 2 (next): AI analysis of the sample into a structured template definition. Must handle the invoice features in the next section.
+
+### What a real invoice looks like (requirements for tasks 2 onward)
+
+Based on a blank invoice book from a pilot-market shop (Eden Kiddies Baby Shop, Abuja):
+
+- Header: business logo or script name, address, phone numbers, email, and a printed serial number (for example No. 0001).
+- Customer block: Name, Address, Date. No customer phone field. The customer directory must work from name and address, with phone optional.
+- Item table: QTY, DESCRIPTION OF GOODS, RATE, AMOUNT. AMOUNT is split into naira and kobo columns. About 20 fixed ruled rows.
+- Footer: TOTAL, "Amount in Words", a fixed returns-policy line, Customer's Signature, printer's line.
+- Not present: payment method, tax, discount. These stay optional fields, never required.
+- Carbon-copy booklets: photos are often angled or held in a hand, so the sample step should expect skewed images (crop and straighten is a later task).
+- "Amount in Words" is a free cross-check on the handwritten total: when the words and the figures disagree, flag the total for vendor verification (Phase 7).
+- Template recreation must copy fixed text (returns policy, printer's line) exactly and never invent text or a logo.
 
 ## Decisions log
 
@@ -79,6 +98,8 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 2026-12-20 | Phone numbers stored as E.164, +234 assumed when no country code is typed | Database constraint requires E.164; pilot market is Nigeria; ambiguous numbers are rejected, not guessed |
 | 2026-12-20 | Profile edits go through `update_vendor_profile()`; direct UPDATE on `vendors` revoked | Every edit must leave an audit entry, and clients cannot write `audit_logs`; the function logs field names only, never values |
 | 2026-12-20 | One owner membership per user is a database rule | A partial unique index stops extra businesses from double taps or direct calls; staff roles are not limited |
+| 2026-12-20 | Pending vendors may upload a template sample; suspended vendors may not | Sample upload is part of onboarding and gives no access to anything else (owner approved) |
+| 2026-12-20 | The product handles invoices; screens say "invoice" via `DOCUMENT_LABEL`; database names keep "receipt" | The pilot market uses carbon-copy invoice books (owner shared a real one); renaming tables adds migration risk for no user-facing value |
 
 ## Audit follow-ups still open (2026-12-20)
 
@@ -87,17 +108,17 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 - Turn off new email sign-ups in Supabase Auth. Owner action in the Supabase dashboard.
 - `ci.yml` should use `npm ci`, and `db-tests.yml` should pin the CLI. Owner edit by hand (workflow files).
 - Security headers (CSP, frame, HSTS, referrer policy) in `next.config.ts`; needs Clerk allowances, so its own task before production.
-- Decide before Phase 6 whether a `pending` vendor may upload files, and whether there is a per-vendor storage quota.
+- Decide before Phase 6 whether there is a per-vendor storage quota (the pending-vendor question is decided: pending vendors may upload samples).
 - Close stale pull request #5 (old Phase 2 branch).
 - CHANGELOG.md has no entry yet for PRs #19 to #21 and this cleanup.
 
 ## Screens in the design versus gaps
 
-Covered by the design: welcome, login, register, forgot password, business info, category, sample upload, template analysis, template approval, vendor dashboard, upload, AI processing, review, approved template, PDF receipt, receipt library, receipt detail, customer directory, customer profile, vendor settings, admin dashboard, responsive views.
+Covered by the design: welcome, login, register, forgot password, business info, category, sample upload, template analysis, template approval, vendor dashboard, upload, AI processing, review, approved template, PDF invoice, invoice library, invoice detail, customer directory, customer profile, vendor settings, admin dashboard, responsive views. (The board labels these "receipt"; see Document naming in DESIGN_SYSTEM.md.)
 
 Missing and to be designed in the matching phase: email verification, set new password, template editor, upload failure and retry state, duplicate warning, archive, filter panel, template version history, staff invite, admin vendor detail, failed-job detail, audit log, data export and deletion, empty states.
 
 ## Out of scope for V1 (do not build)
 
-V2: live digital receipt creation, customer QR confirmation, consent capture, signatures, WhatsApp delivery, product image extraction.
+V2: live digital invoice creation, customer QR confirmation, consent capture, signatures, WhatsApp delivery, product image extraction.
 V3: AI advert video, media library, campaigns, recommendations, attribution analytics.
