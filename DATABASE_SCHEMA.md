@@ -76,6 +76,18 @@ Migration: `20261220000003_update_vendor_profile.sql`. Tests: `vendor_settings.s
 - `UPDATE` on `vendors` is revoked from `authenticated` for those four columns, so no edit can skip the audit entry. The `vendors_update_owner` policy stays as defence in depth but is unusable by clients.
 - This is the first of the narrow, audited write functions; later owner-only writes should follow the same pattern.
 
+## Template versions (Phase 5, task 2e)
+
+Migration: `20261220000008_template_versions.sql`. Tests: `template_versions.sql`.
+
+- `template_versions` holds approved invoice template definitions: `vendor_id`, `version_number` (1, 2, 3 ... per vendor, unique with the vendor), `status` (`active` or `superseded`), `definition` (JSON object, at most 200 000 bytes), `schema_version`, `source_run_id` (the analysis run it came from; null for the standard layout, and set to null if the run is erased with its sample), `confirmed_keys`, `approved_by`, `approved_at`, `superseded_at`. A partial unique index allows one `active` version per vendor.
+- Forced RLS. Members of a vendor can `SELECT` its versions. `anon` has no access. `authenticated` has `SELECT` only, so there is no client insert, update or delete.
+- `approve_template(p_vendor_id, p_run_id, p_definition, p_confirmed_keys)` is the only writer. It is `SECURITY DEFINER` with an empty `search_path`, executable by `authenticated` only, and returns the new version's id and number. Errors: 28000 no token; 42501 not the owner of that vendor, or a run that is not this vendor's (same answer for ids that do not exist); 55000 vendor suspended, or the run did not succeed; 22023 definition is not an object of sensible size, is not `schemaVersion` 1 and `documentType` `invoice`, or too many confirmed keys; 23514 flagged items not confirmed (the message lists the keys); 54000 more than 20 approvals in 24 hours.
+- Flagged items: any object in the definition whose `provenance` has `needsConfirmation` true, `source` `inferred`, or `confidence` below 0.7 (mirrors `LIMITS.confidenceThreshold` in `src/lib/templates/definition.ts`; keep the two in step). Its key is its `key`, or `itemTable` for the item table. Only the flagged keys are stored in `confirmed_keys`.
+- Immutability: the trigger `template_versions_guard` rejects any change except active to superseded (with `superseded_at`) and clearing `source_run_id`. Deleting a version is rejected unless its vendor no longer exists (vendor erasure cascades).
+- Audit: `template.approved` with `version_number`, `schema_version`, `source_run_id`, `confirmed_count` and `superseded_version_id`. The definition is never logged.
+- The database does not validate the definition's contents beyond the checks above. The app validates it with `validateTemplateDefinition` before calling the function; an owner calling the function directly can store a definition that fails the app's validator, which affects only their own business.
+
 ## Verification
 
 The `DB tests` workflow applies every migration to a fresh local Supabase database and runs every SQL test file on every change under `supabase/`. The tests use Clerk-style text ids and set the JWT claims directly, so they do not depend on Clerk being reachable.
