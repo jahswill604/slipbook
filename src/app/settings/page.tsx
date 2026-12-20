@@ -49,7 +49,7 @@ export default async function SettingsPage() {
           </div>
         </Card>
         <Card className="p-6">
-          <h2 className="text-lg font-semibold text-foreground">
+          <h2 className="text-lg font-semibold text-foreground first-letter:uppercase">
             {DOCUMENT_LABEL.singular} branding
           </h2>
           <p className="mt-1 text-sm text-muted">

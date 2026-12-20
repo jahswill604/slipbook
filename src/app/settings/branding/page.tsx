@@ -30,7 +30,9 @@ export default async function BrandingPage() {
         >
           Back to settings
         </Link>
-        <h1 className="text-2xl font-bold text-foreground">{DOCUMENT_LABEL.singular} branding</h1>
+        <h1 className="text-2xl font-bold text-foreground first-letter:uppercase">
+          {DOCUMENT_LABEL.singular} branding
+        </h1>
         <p className="text-sm text-muted">
           Add your logo and contact details. We use them, with your business name, address and phone
           number, to design a {DOCUMENT_LABEL.singular} that is unique to your business. You review
