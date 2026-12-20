@@ -19,7 +19,7 @@ Migration: `20261219000001_tenant_core.sql`, changed by `20261220000001_clerk_us
 | Table | Purpose | Key relationships | Indexes |
 |---|---|---|---|
 | `vendors` | One row per business workspace: `name`, `status` (`pending`, `active`, `suspended`). New vendors start `pending`; activation is manual. | Parent of every vendor-owned table added later. | Primary key `id`. |
-| `vendor_members` | Which user belongs to which vendor, role `owner` or `staff`. | `vendor_id` references `vendors` (cascade); `user_id` is the Clerk user id (text, 1 to 255 characters, no foreign key). | Primary key `(vendor_id, user_id)`; `user_id` for "my vendors". |
+| `vendor_members` | Which user belongs to which vendor, role `owner` or `staff`. | `vendor_id` references `vendors` (cascade); `user_id` is the Clerk user id (text, 1 to 255 characters, no foreign key). | Primary key `(vendor_id, user_id)`; `user_id` for "my vendors"; unique `user_id` where `role = 'owner'` (one owned business per user). |
 
 Access model:
 
@@ -84,6 +84,6 @@ The `DB tests` workflow applies every migration to a fresh local Supabase databa
 
 - The Supabase security advisor warns that `create_vendor`, `update_vendor_profile`, `is_vendor_member`, `is_vendor_owner`, `can_write_vendor_files` and `current_user_id` are callable through `/rest/v1/rpc`. `create_vendor` and `update_vendor_profile` are intended and check the caller themselves. The helpers only report on the caller's own membership; moving them to a non-exposed schema is a possible later hardening.
 - Supabase's own email sign-up can still issue tokens that satisfy these policies. Turn off new sign-ups in the Supabase Auth settings once Clerk is the only login, so every account goes through Clerk.
-- Suspended vendors can still read their files; only uploads are blocked. They can also still edit their profile.
+- Suspended vendors can still read their files; only uploads are blocked. They can no longer edit their profile (migration `20261220000004_block_suspended_profile_edits.sql`).
 - File content is not scanned and MIME type is enforced by bucket settings, so deeper upload validation belongs in Phase 6.
-- No limit on how many vendors one user can create. Rate limiting comes with the API work.
+- One user can own only one business, enforced by `vendor_members_one_owner_per_user_idx` (migration `20261220000005_one_owner_membership.sql`). Staff memberships are not limited. There is no rate limit on `create_vendor` calls yet; that comes with the API work.
