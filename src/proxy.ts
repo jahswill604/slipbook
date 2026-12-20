@@ -1,13 +1,14 @@
-import type { NextRequest } from "next/server";
-import { refreshSession } from "./lib/supabase/session";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
 /**
- * Runs before every matched request to keep Supabase session cookies fresh.
- * It does not authorize or redirect; see lib/supabase/session.ts.
+ * Makes the Clerk session available to server code (`auth()`).
+ *
+ * This deliberately does NOT decide who may see which page. Path matching here
+ * can drift from how Next.js routes a request, so every protected page, route
+ * handler and server action checks the session itself with `requireUserId()`
+ * (src/lib/auth/session.ts). Row Level Security remains the final control.
  */
-export async function proxy(request: NextRequest) {
-  return refreshSession(request);
-}
+export default clerkMiddleware();
 
 export const config = {
   matcher: [
