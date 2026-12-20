@@ -19,9 +19,3 @@ enabled = true
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:3000"
-additional_redirect_urls = ["http://127.0.0.1:3000/auth/confirm"]
-minimum_password_length = 8
-
-[auth.email]
-enable_signup = true
-enable_confirmations = true
