@@ -9,13 +9,24 @@ vi.mock("@/lib/auth/actions", () => ({
 import { LoginForm } from "./login-form";
 import { CheckEmailNotice, RegisterForm } from "./register-form";
 
+/**
+ * React's server renderer keeps camelCase attribute names such as
+ * `autoComplete`; HTML attribute names are case-insensitive, so the attribute
+ * assertions compare against a lower-cased copy of the markup.
+ */
+function render(element: React.ReactElement): { html: string; lower: string } {
+  const html = renderToStaticMarkup(element);
+  return { html, lower: html.toLowerCase() };
+}
+
 describe("LoginForm", () => {
-  const html = renderToStaticMarkup(<LoginForm />);
+  const { html, lower } = render(<LoginForm />);
 
   it("has labelled email and password fields with the right autocomplete", () => {
     expect(html).toContain("Email");
-    expect(html).toContain('autoComplete="email"'.toLowerCase());
-    expect(html).toContain('autocomplete="current-password"');
+    expect(html).toContain("Password");
+    expect(lower).toContain('autocomplete="email"');
+    expect(lower).toContain('autocomplete="current-password"');
   });
 
   it("has a submit button and a link to registration", () => {
@@ -24,24 +35,24 @@ describe("LoginForm", () => {
   });
 
   it("carries a sanitised next path in a hidden field", () => {
-    const withNext = renderToStaticMarkup(<LoginForm next="/receipts" />);
+    const withNext = render(<LoginForm next="/receipts" />).html;
     expect(withNext).toContain('name="next"');
     expect(withNext).toContain('value="/receipts"');
     expect(html).not.toContain('name="next"');
   });
 
   it("announces a notice", () => {
-    const withNotice = renderToStaticMarkup(<LoginForm notice="Link expired" />);
+    const withNotice = render(<LoginForm notice="Link expired" />).html;
     expect(withNotice).toContain('role="status"');
     expect(withNotice).toContain("Link expired");
   });
 });
 
 describe("RegisterForm", () => {
-  const html = renderToStaticMarkup(<RegisterForm />);
+  const { html, lower } = render(<RegisterForm />);
 
   it("uses new-password autocomplete and shows the length hint", () => {
-    expect(html).toContain('autocomplete="new-password"');
+    expect(lower).toContain('autocomplete="new-password"');
     expect(html).toContain("At least 8 characters.");
   });
 
@@ -53,7 +64,7 @@ describe("RegisterForm", () => {
 
 describe("CheckEmailNotice", () => {
   it("tells the user to confirm by email", () => {
-    const html = renderToStaticMarkup(<CheckEmailNotice email="a@b.co" />);
+    const { html } = render(<CheckEmailNotice email="a@b.co" />);
     expect(html).toContain("Check your email");
     expect(html).toContain("a@b.co");
   });
