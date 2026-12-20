@@ -1,29 +1,24 @@
--- Storage and audit tests. Run AFTER both migrations, in a DEVELOPMENT project.
+-- Storage and audit tests. Run AFTER every migration, in a DEVELOPMENT project.
+-- Users are Clerk-style text ids from the JWT `sub` claim; no auth.users rows.
 -- One transaction, rolled back at the end. Success = final result row;
 -- any failure raises an exception starting with FAIL.
 
 begin;
 
-insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-0000000000a1', 'alice@test.invalid'),
-  ('00000000-0000-0000-0000-0000000000b2', 'bob@test.invalid'),
-  ('00000000-0000-0000-0000-0000000000c3', 'carol@test.invalid');
-
 select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+  '{"sub":"user_test_alice","role":"authenticated"}', true);
 set local role authenticated;
 select set_config('test.vendor_a', public.create_vendor('Alice Gadgets')::text, true);
 reset role;
 
 select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}', true);
+  '{"sub":"user_test_bob","role":"authenticated"}', true);
 set local role authenticated;
 select set_config('test.vendor_b', public.create_vendor('Bob Fashion')::text, true);
 reset role;
 
 insert into public.vendor_members (vendor_id, user_id, role)
-values (current_setting('test.vendor_a')::uuid,
-        '00000000-0000-0000-0000-0000000000c3', 'staff');
+values (current_setting('test.vendor_a')::uuid, 'user_test_carol', 'staff');
 
 insert into storage.objects (bucket_id, name)
 values ('receipt-images', current_setting('test.vendor_b') || '/bob-receipt.jpg');
@@ -38,6 +33,10 @@ begin
 
   select count(*) into n from public.audit_logs where action = 'vendor.created';
   if n <> 2 then raise exception 'FAIL: create_vendor wrote % audit rows, expected 2', n; end if;
+
+  select count(*) into n from public.audit_logs
+    where action = 'vendor.created' and actor_user_id = 'user_test_alice';
+  if n <> 1 then raise exception 'FAIL: audit row does not carry alice text id (% found)', n; end if;
 
   begin
     update public.audit_logs set action = 'tampered';
@@ -58,7 +57,7 @@ end $$;
 
 -- ===== Alice (owner of A) =====
 select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+  '{"sub":"user_test_alice","role":"authenticated"}', true);
 set local role authenticated;
 
 do $$
@@ -149,7 +148,7 @@ reset role;
 
 -- ===== Carol (staff of A) =====
 select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-0000-0000-0000000000c3","role":"authenticated"}', true);
+  '{"sub":"user_test_carol","role":"authenticated"}', true);
 set local role authenticated;
 
 do $$
@@ -166,12 +165,33 @@ begin
 end $$;
 reset role;
 
+-- ===== Authenticated role but no subject claim =====
+select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare n int;
+begin
+  select count(*) into n from storage.objects;
+  if n <> 0 then raise exception 'FAIL: token without sub sees % objects', n; end if;
+
+  select count(*) into n from public.audit_logs;
+  if n <> 0 then raise exception 'FAIL: token without sub reads % audit rows', n; end if;
+
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('receipt-images', current_setting('test.vendor_a') || '/nosub.jpg');
+    raise exception 'FAIL: token without sub uploaded a file';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 -- ===== Suspended vendor cannot upload =====
 update public.vendors set status = 'suspended'
   where id = current_setting('test.vendor_a')::uuid;
 
 select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+  '{"sub":"user_test_alice","role":"authenticated"}', true);
 set local role authenticated;
 do $$
 begin

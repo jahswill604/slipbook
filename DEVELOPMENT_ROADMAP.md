@@ -9,7 +9,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 0 | Repo and design audit, architecture docs, roadmap | Done |
 | 1 | Foundation: Next.js scaffold, config, design tokens, shared components, routing, error handling, logging, CI | Done |
 | 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | Done (tasks 1 to 4) |
-| 3 | Auth: register, login, logout, password reset, sessions, protected routes | In progress (tasks 1 to 3 done: clients, session proxy, register and login) |
+| 3 | Auth with Clerk: sign-in, sign-up, logout, password reset, sessions, protected routes | In progress (tasks 1 to 3 done; task 4a database for Clerk ids done; task 4b app integration next) |
 | 4 | Vendor management: registration, categories, profile, membership, settings | Not started |
 | 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | Not started |
 | 6 | Receipt ingestion: upload UI, private storage, validation, jobs, status | Not started |
@@ -32,18 +32,22 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 - Task 1 (done): `vendors`, `vendor_members`, RLS, `create_vendor()`, tenant isolation tests.
 - Task 2 (done): `audit_logs`, private storage buckets and policies, storage and audit tests.
 - Task 3 (done): validated public Supabase env (`src/lib/supabase/public-env.ts`); rejects secret and service-role keys.
-- Task 4 (done): `DB tests` workflow (`.github/workflows/db-tests.yml`) starts a throwaway local Supabase stack, applies all migrations and runs `supabase/tests/*.sql`. First run on `main` was green (DB tests #1, CI #17, commit d27f138). See `TESTING.md`.
+- Task 4 (done): `DB tests` workflow (`.github/workflows/db-tests.yml`) starts a throwaway local Supabase stack, applies all migrations and runs `supabase/tests/*.sql`. See `TESTING.md`.
 - Open follow-up: pin the Supabase CLI version in `db-tests.yml` (currently `latest`).
 - Not yet created, by design: receipts, customers, templates, jobs and related tables. They are added in the phases that use them (5, 6, 7, 10), each with its own migration, RLS policies and isolation tests.
 
 ## Phase 3 tasks
 
-- Task 1 (done, PR #4): Supabase browser client (`src/lib/supabase/client.ts`) and server client (`src/lib/supabase/server.ts`) using `@supabase/supabase-js` and `@supabase/ssr`, with unit tests. Public key only; a new server client is created per request.
-- Task 2 (done, PR #9): session-refresh proxy (`src/proxy.ts`).
-- Task 3 (this PR): email and password registration (`/register`) and login (`/login`), `/auth/confirm` for the emailed link, validation, same-site redirect guard. Email confirmation is required.
-- Remaining in this phase: password reset and set-new-password, logout (needs an authenticated page to host it), protected routes and redirect to login.
-- Hosted Supabase configuration required for task 3 (dashboard, not in code): turn on "Confirm email"; set Site URL to the production URL; add `<site>/auth/confirm` (and the Vercel preview pattern if previews are used) to Redirect URLs; configure a real SMTP provider before the pilot because the built-in mailer is heavily rate limited.
-- Open follow-up: confirm `package-lock.json` includes `@supabase/ssr` and `@supabase/supabase-js`; if not, run `npm install` locally and commit it.
+- Task 1 (done, PR #4): Supabase browser client and server client with unit tests. Public key only.
+- Task 2 (done, PR #9): session-refresh proxy (`src/proxy.ts`). To be replaced by Clerk middleware in task 4b.
+- Task 3 (done, PR #10): email and password registration, login and `/auth/confirm` on Supabase Auth. To be replaced by Clerk in task 4b.
+- Task 4a (this PR): database identifies users by Clerk user id (migration `20261220000001_clerk_user_ids.sql`), tests updated. Clerk development app "Slipbook" created, with `role: authenticated` added to its session token.
+- Task 4b (next): `@clerk/nextjs`, `ClerkProvider`, Clerk middleware, sign-in and sign-up pages, logout, protected routes, Supabase clients that send the Clerk token. Removes the Supabase-auth pages, actions, `/auth/confirm`, session proxy and `@supabase/ssr`.
+- Manual steps for the owner (dashboards, not in code):
+  - Supabase dashboard, Authentication, Third-Party Auth: add Clerk with the Clerk domain `blessed-grouse-4835.clerk.accounts.dev`.
+  - Vercel: set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` (the secret key comes from the Clerk dashboard and must never be committed).
+  - Supabase Authentication settings: turn off new email sign-ups once Clerk is live.
+- Open follow-up: confirm `package-lock.json` includes the Supabase packages.
 
 ## Decisions log
 
@@ -57,6 +61,9 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 2026-12-19 | Audit log has no foreign keys and is append-only | History must survive vendor deletion and cannot be edited, even by the service role |
 | 2026-12-19 | Email confirmation required before first login | Stops registration with an address the person does not own |
 | 2026-12-19 | Login shows one generic error for bad credentials | Prevents the form being used to discover which emails have accounts |
+| 2026-12-20 | Authentication moves from Supabase Auth to Clerk | Owner decision for ready-made, maintained sign-in screens, MFA and bot protection |
+| 2026-12-20 | Tenancy stays in our own tables, not Clerk Organizations | One source of truth for isolation; avoids weakening RLS |
+| 2026-12-20 | User ids are text Clerk ids with no foreign key | Clerk ids are not UUIDs and Clerk users are not in `auth.users` |
 
 ## Screens in the design versus gaps
 
