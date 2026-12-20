@@ -24,6 +24,25 @@ const staff = renderToStaticMarkup(
   <SettingsForm initial={initial} categories={categories} canEdit={false} />,
 );
 
+/**
+ * Matches a real `disabled` attribute on a tag. A plain /disabled/ also matches
+ * the Tailwind class `disabled:cursor-not-allowed` that every field carries,
+ * so the attribute must be preceded by whitespace and followed by `=`,
+ * whitespace, `/` or `>` (never `:`).
+ */
+function hasDisabledAttribute(html: string, tag: "input" | "select") {
+  return new RegExp(`<${tag}\\b[^>]*\\sdisabled(?:=|\\s|/|>)`).test(html);
+}
+
+describe("hasDisabledAttribute", () => {
+  it("ignores the Tailwind disabled: class and finds the real attribute", () => {
+    expect(hasDisabledAttribute('<input class="a disabled:opacity-50 b" name="x"/>', "input")).toBe(false);
+    expect(hasDisabledAttribute('<input class="a disabled:opacity-50" disabled="" name="x"/>', "input")).toBe(true);
+    expect(hasDisabledAttribute('<select name="x" disabled=""><option>a</option></select>', "select")).toBe(true);
+    expect(hasDisabledAttribute('<select class="disabled:opacity-50" name="x"></select>', "select")).toBe(false);
+  });
+});
+
 describe("SettingsForm for an owner", () => {
   it("shows every profile field labelled and filled with the stored value", () => {
     for (const label of ["Business name", "Business category", "Phone number", "Business address"]) {
@@ -44,7 +63,8 @@ describe("SettingsForm for an owner", () => {
   it("has a working save button and no read-only notice", () => {
     expect(owner).toContain("Save changes");
     expect(owner).not.toContain("Only the business owner");
-    expect(owner).not.toMatch(/<input[^>]*disabled/);
+    expect(hasDisabledAttribute(owner, "input")).toBe(false);
+    expect(hasDisabledAttribute(owner, "select")).toBe(false);
   });
 
   it("limits field lengths to what the database accepts", () => {
@@ -74,8 +94,8 @@ describe("SettingsForm for staff", () => {
   it("shows the details read-only with an explanation", () => {
     expect(staff).toContain("Only the business owner can change these details.");
     expect(staff).toContain('value="TecFone Gadgets"');
-    expect(staff).toMatch(/<input[^>]*disabled/);
-    expect(staff).toMatch(/<select[^>]*disabled/);
+    expect(hasDisabledAttribute(staff, "input")).toBe(true);
+    expect(hasDisabledAttribute(staff, "select")).toBe(true);
   });
 
   it("has no save button", () => {
