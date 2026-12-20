@@ -1,3 +1,4 @@
+import { InvoicePreview } from "@/components/invoice/invoice-preview";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { TemplateDefinition } from "@/lib/templates/definition";
@@ -8,8 +9,9 @@ import {
 } from "@/lib/templates/review";
 
 /**
- * Read-only list of everything in a template definition. Text is rendered as plain text
- * (React escapes it), so nothing in a definition can inject markup into the page.
+ * The drawn invoice preview, then a read-only list of everything in a template definition.
+ * Text is rendered as plain text (React escapes it), so nothing in a definition can inject
+ * markup into the page.
  */
 export function DefinitionReview({ definition }: { definition: TemplateDefinition }) {
   const sections = describeDefinition(definition);
@@ -26,6 +28,16 @@ export function DefinitionReview({ definition }: { definition: TemplateDefinitio
           &ldquo;Check this&rdquo; label.
         </p>
       ) : null}
+      <Card className="p-4">
+        <h3 className="text-base font-semibold text-foreground">Preview</h3>
+        <p className="mt-1 text-sm text-muted">
+          Drawn from the layout we read. Dashed amber boxes need your check, grey slanted text is
+          filled in from your business profile, and the logo area stays empty for now.
+        </p>
+        <div className="mt-3">
+          <InvoicePreview definition={definition} />
+        </div>
+      </Card>
       {sections.map((section) => (
         <Card key={section.id} className="p-6">
           <h3 className="text-base font-semibold text-foreground">{section.heading}</h3>
