@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card } from "@/components/ui/card";
+import { DOCUMENT_LABEL } from "@/config/brand";
 import { ROUTES } from "@/config/routes";
 import { requireUserId } from "@/lib/auth/session";
 import {
@@ -46,6 +47,21 @@ export default async function SettingsPage() {
               canEdit={membership.role === "owner"}
             />
           </div>
+        </Card>
+        <Card className="p-6">
+          <h2 className="text-lg font-semibold text-foreground first-letter:uppercase">
+            {DOCUMENT_LABEL.singular} branding
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Your logo, email, tagline and WhatsApp number appear on the {DOCUMENT_LABEL.plural} we
+            design for your business.
+          </p>
+          <Link
+            href={ROUTES.settingsBranding}
+            className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
+          >
+            Manage logo and contact details
+          </Link>
         </Card>
       </div>
     </main>
