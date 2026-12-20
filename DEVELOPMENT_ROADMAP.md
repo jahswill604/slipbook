@@ -11,7 +11,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | Done (tasks 1 to 4) |
 | 3 | Auth with Clerk: sign-in, sign-up, logout, password reset, sessions, protected routes | Done (verified live on the dev project, see HANDOFF.md) |
 | 4 | Vendor management: registration, categories, profile, membership, settings | In progress (tasks 1 to 3 done and most audit follow-ups merged; staff membership not started) |
-| 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | In progress (tasks 1, 1b, the Groq adapter, 2c and 2a are merged; task 2b is on a branch awaiting checks) |
+| 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | In progress (tasks 1, 1b, the Groq adapter and 2a to 2d are merged; versions, approval, a rendered preview, editing and history remain) |
 | 6 | Invoice ingestion: upload UI, private storage, validation, jobs, status | Not started |
 | 7 | AI extraction: adapter, structured output, validation, uncertainty, duplicates | Not started |
 | 8 | Review and approval UI | Not started |
@@ -67,10 +67,15 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 - Groq AI adapter (done, PR #32): `src/integrations/ai`, provider-independent, typed errors, caller-supplied validation.
 - Task 2 is split so each piece stays small and reviewable:
   - 2a (done, PR #34): structured template definition (`src/lib/templates/definition.ts`), its validator (`definition-validate.ts`), the JSON Schema for the model (`definition-schema.ts`), the standard fallback template and tests. No AI call, no database change, no new dependency.
-  - 2b (built, branch `feat/phase-5-analysis-function`, awaiting checks): the analysis prompt, `analyseSampleImage` (sends the sample to the adapter with the 2a schema, validates the reply twice, falls back to `FALLBACK_TEMPLATE` on any failure) and the owner-only server action `analyseSampleAction`, which records each run through the 2c functions. HEIC is reported as `unsupported_type`, not converted. No database change and no new dependency. A live call needs `GROQ_API_KEY` in Vercel.
+  - 2b (done, PR #35): the analysis prompt, `analyseSampleImage` (sends the sample to the adapter with the 2a schema, validates the reply twice, falls back to `FALLBACK_TEMPLATE` on any failure) and the owner-only server action `analyseSampleAction`, which records each run through the 2c functions. HEIC is reported as `unsupported_type`, not converted. No database change and no new dependency. A live call needs `GROQ_API_KEY` in Vercel.
   - 2c (done, PR #33): table for analysis runs, audited functions and SQL test.
-  - 2d (next): the "Analysing your invoice" screen and the template preview.
-- Later in Phase 5: template editing, approval, versioning (immutable approved versions).
+  - 2d (done, PR #36): `/template/analyse/[sampleId]`, a read-only list of every recreated element with its source and a "Check this" flag, the standard layout with a plain reason on failure, and the stored result on reload. It is not a rendered, visual preview and the currency cannot be changed yet.
+- Next in Phase 5 (each a small task with its own PR):
+  - 2e (next): `template_versions` table and the audited `approve_template` function. Database only. Approved versions are immutable, numbered per vendor, one active at a time.
+  - 2f: approve screen. Every flagged item must be confirmed before approval.
+  - A rendered invoice preview of a template definition (the brief's "digital invoice preview"; also reused by Phase 9 PDF generation).
+  - 2g: template editing, including the currency.
+  - 2h: template version history.
 
 ### What a real invoice looks like (requirements for tasks 2 onward)
 
