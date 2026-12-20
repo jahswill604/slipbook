@@ -9,11 +9,24 @@ Slipbook is a multi-vendor SaaS that turns handwritten and printed invoices (the
 Next.js (Cache Components), TypeScript, Tailwind, Vitest, Clerk (auth), Supabase Postgres with RLS (tenancy in our own tables), Groq for AI behind a provider-independent adapter, Vercel, GitHub Actions (CI plus DB-tests workflow).
 
 ## Where things stand (2026-12-20)
-Phases 0 to 3 done. Phase 4: tasks 1 to 3 done (database, onboarding, settings) plus audit follow-ups (PR #28 docs cleanup, PR #29 dashboard status fix); staff membership not started. Phase 5, merged to `main`: task 1 sample upload (PR #30), task 1b invoice wording (PR #31), the Groq AI adapter (PR #32) and the analysis-runs table with audited functions and a SQL test (PR #33, task 2c). Task 2a (template definition and validator) is on branch `feat/phase-5-template-definition`, awaiting its pull request checks and owner approval. Next: 2b (server function that sends the sample to Groq), then 2d (analysing screen and template preview). Open Dependabot pull requests: #24, #25, #26 (#26, TypeScript 5.9 to 7.0, needs a build check before merging). Stale pull request #5 is still open.
+Phases 0 to 3 done. Phase 4: tasks 1 to 3 done (database, onboarding, settings) plus audit follow-ups (PR #28 docs cleanup, PR #29 dashboard status fix); staff membership not started. Phase 5, merged to `main`: task 1 sample upload (PR #30), task 1b invoice wording (PR #31), the Groq AI adapter (PR #32), the analysis-runs table with audited functions and a SQL test (PR #33, task 2c) and the template definition and validator (PR #34, task 2a; merged by the owner, the CI result was not checked in this session). Task 2b (the analysis function and server action) is on branch `feat/phase-5-analysis-function`, awaiting its pull request checks and owner approval. Next: 2d (analysing screen and template preview). Open Dependabot pull requests: #24, #25, #26 (#26, TypeScript 5.9 to 7.0, needs a build check before merging). Stale pull request #5 is still open.
 
 ## Feature log
 
-### Phase 5, task 2a: template definition and validator (branch feat/phase-5-template-definition)
+### Phase 5, task 2b: analyse a sample with the AI adapter (branch feat/phase-5-analysis-function)
+- Added `src/lib/templates/analysis-prompt.ts` (the instructions sent to the model), `analysis.ts` (`analyseSampleImage`, `prepareSampleImage`, `failureCodeFor`, `fallbackOutcome`), `src/app/template/analysis/actions.ts` (`analyseSampleAction`) and `types.ts`, with `analysis.test.ts` and `actions.test.ts`.
+- Flow: owner-only action checks the sample is the caller's and `uploaded`; if no `GROQ_API_KEY` it returns the standard template with failure code `not_configured` and records nothing (no run limit is used); otherwise `begin_template_analysis` opens a run, the file is downloaded from the private bucket, its real bytes are checked, the adapter is called with the prompt, `TEMPLATE_DEFINITION_JSON_SCHEMA` and `validateForAdapter`, the answer is validated a second time, then `complete_template_analysis` stores the definition (success) or `fail_template_analysis` stores a failure code and the caller receives a fresh copy of `FALLBACK_TEMPLATE`.
+- Returns `{ ok: true, source: "ai", runId, definition, flaggedKeys }` or `{ ok: true, source: "fallback", runId, failureCode, retryable, definition }` or `{ ok: false, message }`.
+- One attempt per call. A vendor who sees a retryable fallback calls it again; the database limits runs (1 running per sample, 5 per sample and 20 per vendor in 24 hours).
+- The prompt asks the model to describe the printed layout only and to ignore anything handwritten or typed in by a person, to copy printed text exactly, to use null when unsure, to treat a printed serial number as the `invoice_number` binding and to add a logo only where one is visible.
+- Logs hold ids, failure codes and counts only: no file paths, image, template text or model output.
+- HEIC decision: HEIC samples are NOT converted. They are recorded as `unsupported_type` and the standard template is returned. Converting needs a decoder dependency, which is a separate task that needs your approval (see Next steps). Most phone browsers already send JPEG for a camera upload, but this is not verified.
+- No database change, no new dependency, no screen.
+- Tests: written, not run. This session could not clone the repository, so Vitest, lint, typecheck and build run for the first time in CI on the pull request. Fix on the same branch if CI fails. Commits: `dc00e5f` (code), `0df5877` (tests).
+- Known limits: (1) nothing calls the action yet; the screen is task 2d, so there is no live call and no real sample has been analysed. (2) The model could still copy handwritten text into a template text element despite the prompt; the validator cannot tell handwriting from print, so 2d must show every text element for the vendor to confirm before approval. (3) The prompt tells the model to use NGN when no currency is printed. That is a default for the pilot market, not something read from the form, and the preview must let the vendor change it. (4) A Vercel function that waits on Groq can take up to 60 seconds (the adapter timeout); check the page's `maxDuration` when 2d adds the screen. (5) The action is a public endpoint like every server action; it is protected by sign-in, the owner check and the database. (6) `loadOwner` is repeated from the sample upload actions (about 15 lines) to avoid refactoring working code; merge them later if a third caller appears.
+- Owner actions still needed before a live call: rotate the Groq key pasted in chat, set `GROQ_API_KEY` in Vercel (server only), set a Groq spend limit, apply the sample-upload and analysis-runs migrations to the dev Supabase project.
+
+### Phase 5, task 2a: template definition and validator (PR #34)
 - Added `src/lib/templates/definition.ts` (types, limits, constants, `pageSizeMm`, `FALLBACK_TEMPLATE`), `definition-validate.ts` (`validateTemplateDefinition`, `validateForAdapter`, `cleanText`), `definition-schema.ts` (JSON Schema for the model) and `definition.test.ts`.
 - Generic by design: header, customer fields, table columns, totals and footer are lists of typed elements with unique keys. Money columns can be split into major and minor units (`splitMinorUnit`, for naira and kobo). `schemaVersion` is 1; `documentType` must be `invoice` (a printed title such as "Sales Receipt" is just text as seen).
 - Never invent: text is copied as seen or comes from a `binding` (vendor name, address, phone, email, invoice number); a logo must be `seen` with a `sourceRegion` in the sample. Every element has provenance (source, confidence, needsConfirmation, sourceRegion). Low confidence or `inferred` forces `needsConfirmation` and the key is returned in `flaggedKeys`.
@@ -21,9 +34,7 @@ Phases 0 to 3 done. Phase 4: tasks 1 to 3 done (database, onboarding, settings) 
 - `FALLBACK_TEMPLATE` is a validated standard layout with no logo and no business details (bindings only), for when the AI cannot recreate a sample.
 - Docs: ARCHITECTURE.md (stack row for AI, section 6 template engine, section 8 adapter, invoice wording), DEVELOPMENT_ROADMAP.md (Phase 5 status, 2a to 2d split, decisions, open follow-ups).
 - No database change, no new dependency, no Groq call, no screen.
-- Tests: written, not yet run. The tools used for this change can write to GitHub but cannot run Vitest, lint or the type checker, so the first real run is CI on the pull request. If CI fails, fix on the same branch before merging.
 - Known limits: a printed website address in sample text is rejected (no safe link field yet); the column-width tolerance test is weak (it only checks a +0.01 difference) and can be tightened; `needsConfirmation` is forced in the validator but the preview screen that shows it is task 2d.
-- Not done by design: the AI call (2b), the screen (2d), template editing and versions (later in Phase 5).
 
 ### AI adapter with Groq (PR #32)
 - Added `src/integrations/ai`: `AiProvider` interface with typed results and error codes (`types.ts`), Groq implementation (`groq.ts`, default model `qwen/qwen3.8-27b`, JSON Schema mode non-strict, reasoning off, 60 s timeout, JPEG/PNG/WebP up to 14 MB), config reader (`config.ts`) and `createAiProvider()` (`index.ts`, returns `not_configured` without `GROQ_API_KEY`).
@@ -56,12 +67,13 @@ Phases 0 to 3 done. Phase 4: tasks 1 to 3 done (database, onboarding, settings) 
 
 ## Next steps
 1. Owner actions: protect `main` and turn on secret scanning (GitHub); turn off Supabase email sign-ups; edit `ci.yml` to use `npm ci` and `db-tests.yml` to pin the Supabase CLI to 3.7.0 (workflow files cannot be changed through the pull request integration).
-2. Review the 2a pull request: CI must be green (lint, type-check, Vitest). Fix on the same branch if not.
+2. Review the 2b pull request: CI must be green (lint, type-check, Vitest). Fix on the same branch if not.
 3. Close stale PR #5. Check Dependabot PRs #24 to #26 (#26 needs a build check).
 4. Apply the sample-upload and analysis-runs migrations to the dev Supabase project and do the live isolation check.
-5. Task 2b: server function that sends the sample to Groq with `TEMPLATE_DEFINITION_JSON_SCHEMA` and `validateForAdapter`, falling back to `FALLBACK_TEMPLATE`. Needs the rotated `GROQ_API_KEY` in Vercel and a HEIC to JPEG step. Read "What a real invoice looks like" in DEVELOPMENT_ROADMAP.md first.
-6. Then 2d (analysing screen and template preview), security headers task, template editing, approval and versioning.
-7. Keep CHANGELOG.md and DEVELOPMENT_ROADMAP.md current.
+5. Task 2d: the "Analysing your invoice" screen and template preview. It calls `analyseSampleAction`, shows every element with its provenance, highlights `flaggedKeys`, lets the vendor see and change the currency, and shows the standard template with the reason when the result is a fallback. Check `maxDuration` for the page.
+6. Decide on HEIC: either convert in the browser before upload or on the server (both need a decoder dependency and your approval), or leave HEIC unsupported and tell the vendor to choose JPEG or PNG.
+7. Then the security headers task, template editing, approval and versioning.
+8. Keep CHANGELOG.md and DEVELOPMENT_ROADMAP.md current.
 
 ## How to work the same way
 - Cycle for every small feature: PLAN, IMPLEMENT, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROVAL. Use a branch and a pull request, as in the repo history.

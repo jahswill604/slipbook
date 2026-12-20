@@ -15,3 +15,8 @@ export const ROUTES = {
 } as const;
 
 export type RouteKey = keyof typeof ROUTES;
+
+/** Path of the analysis screen for one sample. The page checks the id again. */
+export function templateAnalysePath(sampleId: string): string {
+  return `/template/analyse/${encodeURIComponent(sampleId)}`;
+}
