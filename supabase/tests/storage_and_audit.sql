@@ -8,13 +8,13 @@ begin;
 select set_config('request.jwt.claims',
   '{"sub":"user_test_alice","role":"authenticated"}', true);
 set local role authenticated;
-select set_config('test.vendor_a', public.create_vendor('Alice Gadgets')::text, true);
+select set_config('test.vendor_a', public.create_vendor('Alice Gadgets', 'other', '+2348031234567', '1 Test Street')::text, true);
 reset role;
 
 select set_config('request.jwt.claims',
   '{"sub":"user_test_bob","role":"authenticated"}', true);
 set local role authenticated;
-select set_config('test.vendor_b', public.create_vendor('Bob Fashion')::text, true);
+select set_config('test.vendor_b', public.create_vendor('Bob Fashion', 'other', '+2348031234567', '1 Test Street')::text, true);
 reset role;
 
 insert into public.vendor_members (vendor_id, user_id, role)

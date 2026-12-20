@@ -52,6 +52,21 @@ Three private buckets (10 MB limit each): `receipt-samples` and `receipt-images`
 - `receipt-pdfs` has no client insert policy: PDFs are written server-side. No client update or delete policies exist on any bucket.
 - Downloads are meant to use short-lived signed URLs created server-side (built with the upload UI in Phase 6).
 
+## Vendor category and profile (Phase 4, task 1)
+
+Migration: `20261220000002_vendor_profile.sql`. Tests: `vendor_profile.sql`.
+
+| Table or column | Purpose | Notes |
+|---|---|---|
+| `vendor_categories` | Reference data: `code` (primary key, e.g. `electronics_gadgets`), `label`, `sort_order`. Seeded with the seven categories in the design plus `other`. | Categories are rows, so adding one is a data change and the platform is not tied to gadget shops. Authenticated users can read; nobody can write from a client. |
+| `vendors.category_code` | The vendor's category. | Foreign key to `vendor_categories`, indexed. |
+| `vendors.phone` | Business phone in E.164 form (`+` and 8 to 15 digits). | Check constraint. The app normalises spaces and dashes before saving. |
+| `vendors.address` | Business address, 1 to 300 characters. | Check constraint. |
+
+- The three new columns are nullable only for vendors created before this migration. `create_vendor(name, category_code, phone, address)` requires all of them. The old one-argument `create_vendor` is dropped.
+- Owners can update `name`, `category_code`, `phone` and `address` on their own vendor. `status` is still not writable. Staff cannot edit the profile.
+- Profile edits made directly through the API are not written to `audit_logs` yet (clients cannot write the audit log). Auditing profile changes is planned with the settings work.
+
 ## Verification
 
 The `DB tests` workflow applies every migration to a fresh local Supabase database and runs both SQL test files on every change under `supabase/`. The tests use Clerk-style text ids and set the JWT claims directly, so they do not depend on Clerk being reachable.
