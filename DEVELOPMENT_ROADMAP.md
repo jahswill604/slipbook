@@ -10,7 +10,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 1 | Foundation: Next.js scaffold, config, design tokens, shared components, routing, error handling, logging, CI | Done |
 | 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | Done (tasks 1 to 4) |
 | 3 | Auth with Clerk: sign-in, sign-up, logout, password reset, sessions, protected routes | In progress (tasks 1 to 3 done; task 4a database for Clerk ids done; task 4b app integration next) |
-| 4 | Vendor management: registration, categories, profile, membership, settings | In progress (task 1 database done) |
+| 4 | Vendor management: registration, categories, profile, membership, settings | In progress (task 1 database and task 2 onboarding screens done; task 3 profile and settings next) |
 | 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | Not started |
 | 6 | Receipt ingestion: upload UI, private storage, validation, jobs, status | Not started |
 | 7 | AI extraction: adapter, structured output, validation, uncertainty, duplicates | Not started |
@@ -51,6 +51,14 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 - Open follow-up: sign-in and RLS through the Clerk token must be tested end to end once the manual steps above are done (sign up, open `/dashboard`, call `create_vendor` as that user).
 - Known limitation: with Partial Prerendering a signed-out request to a protected page returns the static shell with status 200 and redirects to sign-in in the stream. No protected content is sent. Route handlers and server actions must return 401 themselves.
 
+## Phase 4 tasks
+
+- Task 1 (done, PR #13): `vendor_categories`, vendor `category_code`, `phone` and `address`, owner edit rights on those columns and `name`, four-argument `create_vendor`, SQL tests.
+- Task 2 (done, PR #14): `/onboarding` (business details, then business type), `createBusinessAction`, shared profile validation with E.164 phone normalisation (`src/lib/vendors/profile.ts`), membership lookup (`src/lib/vendors/membership.ts`), dashboard redirect for users with no business. One business per account in V1.
+- Task 3 (next): vendor profile and settings page so an owner can edit name, category, phone and address.
+- Open follow-up: the owner-edit path writes `vendors` directly under RLS, which leaves no `audit_logs` entry (`audit_logs` is server-write only). Task 3 needs a database function that checks ownership, validates, updates and logs `vendor.profile_updated`.
+- Open follow-up: end-to-end check on live Clerk (sign up, onboarding, dashboard), same as the Phase 3 follow-up.
+
 ## Decisions log
 
 | Date | Decision | Reason |
@@ -66,6 +74,8 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 2026-12-20 | Authentication moves from Supabase Auth to Clerk | Owner decision for ready-made, maintained sign-in screens, MFA and bot protection |
 | 2026-12-20 | Tenancy stays in our own tables, not Clerk Organizations | One source of truth for isolation; avoids weakening RLS |
 | 2026-12-20 | User ids are text Clerk ids with no foreign key | Clerk ids are not UUIDs and Clerk users are not in `auth.users` |
+| 2026-12-20 | One business per account in V1 | Keeps onboarding and the dashboard single-workspace; multi-business switching is not in the V1 brief |
+| 2026-12-20 | Phone numbers stored as E.164, +234 assumed when no country code is typed | Database constraint requires E.164; pilot market is Nigeria; ambiguous numbers are rejected, not guessed |
 
 ## Screens in the design versus gaps
 
