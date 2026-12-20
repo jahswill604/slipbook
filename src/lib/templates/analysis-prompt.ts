@@ -18,7 +18,7 @@ export const TEMPLATE_ANALYSIS_PROMPT = [
   "",
   "Rules:",
   "1. Describe only what is printed on the form: headings, labels, column headings, fixed wording, colours, ruled rows, the totals area and the footer. Ignore everything written or typed in by a person: customer names, items, quantities, prices, dates, amounts, signatures and stamps. Never copy them.",
-  "2. Copy printed text exactly as you see it. Never guess or invent text, labels, numbers, a business name, an address, a phone number or a logo. If something is not visible or not readable, leave that whole element out. Do not output an element with no text.",
+  "2. Copy printed text exactly as you see it. Never guess or invent text, labels, numbers, a business name, an address, a phone number or a logo. Never use null. If an optional value is not visible or not readable, leave that field out. If a whole element would have no text, leave the element out.",
   "3. A printed serial number (for example No. 0001) is a binding of invoice_number. Do not copy its digits.",
   "4. Add a logo element only where a printed logo or emblem is visible. It must have source seen and a sourceRegion on the image. Otherwise have no logo element.",
   "5. All positions are fractions between 0 and 1 of the page width and height. sourceRegion is where the thing appears in the image. box is where it sits on the template page, usually the same place.",
