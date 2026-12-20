@@ -9,9 +9,17 @@ Slipbook is a multi-vendor SaaS that turns handwritten and printed invoices (the
 Next.js (Cache Components), TypeScript, Tailwind, Vitest, Clerk (auth), Supabase Postgres with RLS (tenancy in our own tables), Vercel, GitHub Actions (CI plus DB-tests workflow).
 
 ## Where things stand (2026-12-20)
-Phases 0 to 3 done. Phase 4: tasks 1 to 3 done (database, onboarding, settings) plus audit follow-ups (one owner per user in the database, deployment and API docs, Dependabot; the dashboard status fix is on a branch awaiting its pull request). Staff membership not started. Phase 5: task 1 (invoice sample upload) is built on branch `feat/phase-5-sample-upload`; task 1b (invoice wording) is built on branch `feat/phase-5-invoice-wording`, which is stacked on task 1. Both await pull request checks and owner approval. Next: Phase 5, task 2, AI analysis of the sample.
+Phases 0 to 3 done. Phase 4: tasks 1 to 3 done (database, onboarding, settings) plus audit follow-ups (one owner per user in the database, deployment and API docs, Dependabot; the dashboard status fix is on a branch awaiting its pull request). Staff membership not started. Phase 5: task 1 (invoice sample upload) is built on branch `feat/phase-5-sample-upload`; task 1b (invoice wording) is built on branch `feat/phase-5-invoice-wording`, which is stacked on task 1. Both await pull request checks and owner approval. Next: Phase 5, task 2, AI analysis of the sample (the Groq AI adapter is built on branch `feat/groq-ai-adapter`, awaiting pull request checks and approval).
 
 ## Feature log
+
+### AI adapter with Groq (branch feat/groq-ai-adapter)
+- Added `src/integrations/ai`: `AiProvider` interface with typed results and error codes (`types.ts`), Groq implementation (`groq.ts`, default model `qwen/qwen3.8-27b`, JSON Schema mode non-strict, reasoning off, 60 s timeout, JPEG/PNG/WebP up to 14 MB), config reader (`config.ts`) and `createAiProvider()` (`index.ts`, returns `not_configured` without `GROQ_API_KEY`).
+- Output is untrusted: the caller supplies a `validate` function; failures become typed errors (`schema_mismatch`, `invalid_json`, and so on), never guessed data. Error messages never contain the key, the image or model output.
+- No new dependencies (Zod is not installed; plug it into `validate` later). No database change. `.env.example` and `INTEGRATIONS.md` now say Groq instead of OpenAI; `ARCHITECTURE.md` still mentions OpenAI and Zod and should be updated when Phase 5 task 2 lands.
+- Tests: 19 new Vitest tests (mocked fetch). Locally: 214 tests pass, lint and type-check clean. CI result comes from the pull request.
+- Not done: no live Groq call yet. HEIC samples must be converted to JPEG before analysis (the upload accepts HEIC, the adapter does not).
+- Owner actions: rotate the Groq key that was pasted in chat; add the new key as `GROQ_API_KEY` in Vercel (server-side, never `NEXT_PUBLIC_`); set a spend limit in the Groq console; approve Groq billing before production.
 
 ### Phase 5, task 1b: invoice wording (branch feat/phase-5-invoice-wording)
 - The owner showed a real blank invoice book from the pilot market; the product handles invoices, not receipts. `DOCUMENT_LABEL` (`invoice` / `invoices`) in `src/config/brand.ts` is the one place the on-screen word comes from. Used by the sample page, uploader, server action messages and the dashboard link. Brand tagline default is now "AI invoice digitisation for businesses".
