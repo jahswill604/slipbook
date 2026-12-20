@@ -15,11 +15,9 @@ import {
   TEMPLATE_ANALYSIS_SCHEMA_NAME,
 } from "./analysis-prompt";
 import { FALLBACK_TEMPLATE, type TemplateDefinition } from "./definition";
+import { validateModelOutput } from "./definition-repair";
 import { TEMPLATE_DEFINITION_JSON_SCHEMA } from "./definition-schema";
-import {
-  validateForAdapter,
-  validateTemplateDefinition,
-} from "./definition-validate";
+import { validateTemplateDefinition } from "./definition-validate";
 import { detectImageMime } from "./image-signature";
 
 /** Same values as the check constraint on `template_analysis_runs.failure_code`. */
@@ -130,7 +128,7 @@ export async function analyseSampleImage(
       image,
       schemaName: TEMPLATE_ANALYSIS_SCHEMA_NAME,
       jsonSchema: TEMPLATE_DEFINITION_JSON_SCHEMA,
-      validate: validateForAdapter,
+      validate: validateModelOutput,
     });
   } catch {
     // A provider should return a typed failure, not throw. Treat a throw as temporary.
