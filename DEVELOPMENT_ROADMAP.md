@@ -11,7 +11,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | Done (tasks 1 to 4) |
 | 3 | Auth with Clerk: sign-in, sign-up, logout, password reset, sessions, protected routes | Done (verified live on the dev project, see HANDOFF.md) |
 | 4 | Vendor management: registration, categories, profile, membership, settings | In progress (tasks 1 to 3 done and most audit follow-ups merged; staff membership not started) |
-| 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | In progress (tasks 1, 1b, the Groq adapter and the analysis-runs table are merged; task 2a is on a branch awaiting checks) |
+| 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | In progress (tasks 1, 1b, the Groq adapter, 2c and 2a are merged; task 2b is on a branch awaiting checks) |
 | 6 | Invoice ingestion: upload UI, private storage, validation, jobs, status | Not started |
 | 7 | AI extraction: adapter, structured output, validation, uncertainty, duplicates | Not started |
 | 8 | Review and approval UI | Not started |
@@ -66,10 +66,10 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 - Task 1b (done, PR #31): on-screen wording says "invoice", driven by `DOCUMENT_LABEL` in `src/config/brand.ts`. No database renames.
 - Groq AI adapter (done, PR #32): `src/integrations/ai`, provider-independent, typed errors, caller-supplied validation.
 - Task 2 is split so each piece stays small and reviewable:
-  - 2a (built, branch `feat/phase-5-template-definition`): structured template definition (`src/lib/templates/definition.ts`), its validator (`definition-validate.ts`), the JSON Schema for the model (`definition-schema.ts`), the standard fallback template and tests. No AI call, no database change, no new dependency.
-  - 2b (next): a server function that sends the sample to Groq with the 2a schema and validates the reply with `validateForAdapter`. Needs HEIC converted to JPEG first. Falls back to `FALLBACK_TEMPLATE` on failure. Needs `GROQ_API_KEY` in Vercel.
+  - 2a (done, PR #34): structured template definition (`src/lib/templates/definition.ts`), its validator (`definition-validate.ts`), the JSON Schema for the model (`definition-schema.ts`), the standard fallback template and tests. No AI call, no database change, no new dependency.
+  - 2b (built, branch `feat/phase-5-analysis-function`, awaiting checks): the analysis prompt, `analyseSampleImage` (sends the sample to the adapter with the 2a schema, validates the reply twice, falls back to `FALLBACK_TEMPLATE` on any failure) and the owner-only server action `analyseSampleAction`, which records each run through the 2c functions. HEIC is reported as `unsupported_type`, not converted. No database change and no new dependency. A live call needs `GROQ_API_KEY` in Vercel.
   - 2c (done, PR #33): table for analysis runs, audited functions and SQL test.
-  - 2d: the "Analysing your invoice" screen and the template preview.
+  - 2d (next): the "Analysing your invoice" screen and the template preview.
 - Later in Phase 5: template editing, approval, versioning (immutable approved versions).
 
 ### What a real invoice looks like (requirements for tasks 2 onward)
@@ -111,6 +111,9 @@ Based on a blank invoice book from a pilot-market shop (Eden Kiddies Baby Shop, 
 | 2026-12-20 | Template definition is generic typed element lists with a `schemaVersion`, per-element provenance and a `sourceRegion`, and `documentType` is always `invoice` | One shop's invoice book is a test fixture, not the model. Versioning lets approved templates be migrated; provenance lets the vendor confirm what the AI was unsure about |
 | 2026-12-20 | Template text comes from the sample or a binding, never generated; a logo is only a region of the sample | The brief forbids inventing business details or a logo. The standard fallback template has bindings and no logo |
 | 2026-12-20 | Template text may not contain markup or links | It is drawn into PDFs. A printed website address is therefore rejected until a safe link field is added |
+| 2026-12-20 | HEIC samples are not converted in task 2b; they are recorded as `unsupported_type` and the standard template is shown | Conversion needs a decoder dependency, and new dependencies need approval. Pending the owner's choice (see Next steps in HANDOFF.md) |
+| 2026-12-20 | When the AI provider is not configured, analysis records no run and returns the standard template with `not_configured` | A missing key is a setup problem, not an attempt; it should not use up the per-sample or per-vendor run limit |
+| 2026-12-20 | The analysis prompt tells the model to use NGN when no currency is printed | The currency field is required and the pilot market is Nigeria. It is a default, not a reading of the form, so the preview must let the vendor change it |
 
 ## Audit follow-ups still open (2026-12-20)
 
@@ -123,6 +126,8 @@ Based on a blank invoice book from a pilot-market shop (Eden Kiddies Baby Shop, 
 - Open Dependabot pull requests #24, #25 and #26. #26 (TypeScript 5.9 to 7.0) is a major jump: merge only after CI and a local build pass.
 - Rotate the Groq key that was pasted in chat; set `GROQ_API_KEY` in Vercel (server-side only) and a spend limit in the Groq console before the first live call.
 - Apply the sample-upload and analysis-runs migrations to the dev Supabase project and do the live isolation check with a second test account.
+- Decide how to handle HEIC samples (convert in the browser, convert on the server, or leave unsupported).
+- Merged branches are still listed on GitHub (about 30). Delete the merged ones when convenient.
 - CHANGELOG.md has no entry yet for PRs #19 to #21 and the cleanup.
 
 ## Screens in the design versus gaps
