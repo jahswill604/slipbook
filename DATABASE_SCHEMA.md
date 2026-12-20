@@ -24,9 +24,9 @@ Migration: `20261219000001_tenant_core.sql`, changed by `20261220000001_clerk_us
 Access model:
 
 - RLS is enabled and forced on both tables; `anon` has no access.
-- `vendors`: members read their vendor; owners update `name` only. `status` is not writable by clients, so a vendor cannot reactivate itself after suspension.
+- `vendors`: members read their vendor. Profile edits are owner-only and go through `update_vendor_profile()` (see below). `status` is not writable by clients, so a vendor cannot reactivate itself after suspension.
 - `vendor_members`: members read teammates. Clients have no insert, update or delete rights; membership changes are server-side (staff invites, Phase 4).
-- A vendor is created only through `create_vendor(name)`, which makes the caller the owner in one transaction.
+- A vendor is created only through `create_vendor(...)`, which makes the caller the owner in one transaction.
 - `is_vendor_member` and `is_vendor_owner` are `SECURITY DEFINER` with an empty `search_path`, so policies avoid recursing into RLS.
 - Platform admin access is not granted via RLS. It will use the server-side service role with audit logging in Phase 11.
 
@@ -40,7 +40,7 @@ Migration: `20261219000002_storage_and_audit.sql`. Tests: `storage_and_audit.sql
 
 - Vendor owners can read their own vendor's log. Staff and `anon` cannot. Clients cannot write.
 - Writes happen server-side only. Triggers block UPDATE, DELETE and TRUNCATE for every role, including the service role.
-- `create_vendor` writes a `vendor.created` row.
+- `create_vendor` writes a `vendor.created` row; `update_vendor_profile` writes `vendor.profile_updated`.
 
 ### Storage
 
@@ -64,18 +64,26 @@ Migration: `20261220000002_vendor_profile.sql`. Tests: `vendor_profile.sql`.
 | `vendors.address` | Business address, 1 to 300 characters. | Check constraint. |
 
 - The three new columns are nullable only for vendors created before this migration. `create_vendor(name, category_code, phone, address)` requires all of them. The old one-argument `create_vendor` is dropped.
-- Owners can update `name`, `category_code`, `phone` and `address` on their own vendor. `status` is still not writable. Staff cannot edit the profile.
-- Profile edits made directly through the API are not written to `audit_logs` yet (clients cannot write the audit log). Auditing profile changes is planned with the settings work.
+- Staff cannot edit the profile, and `status` is not writable by clients.
+
+## Audited profile edits (Phase 4, task 3)
+
+Migration: `20261220000003_update_vendor_profile.sql`. Tests: `vendor_settings.sql` (plus direct-update checks in `vendor_profile.sql` and `tenant_isolation.sql`).
+
+- `update_vendor_profile(vendor_id, name, category_code, phone, address)` is the only way for a client to change a vendor's `name`, `category_code`, `phone` or `address`. It is `SECURITY DEFINER` with an empty `search_path`, executable by `authenticated` only.
+- It requires a token with a subject (otherwise error 28000), requires the caller to be an owner of that vendor (otherwise 42501, the same answer for a vendor that does not exist, so ids cannot be probed), validates with the same rules as `create_vendor` (22023 on bad input), locks the row, and updates.
+- It records `vendor.profile_updated` in `audit_logs` with `metadata = {"fields": [...]}` listing the changed field names (`name`, `category`, `phone`, `address`). Values are never logged. Saving without any change writes nothing and logs nothing.
+- `UPDATE` on `vendors` is revoked from `authenticated` for those four columns, so no edit can skip the audit entry. The `vendors_update_owner` policy stays as defence in depth but is unusable by clients.
+- This is the first of the narrow, audited write functions; later owner-only writes should follow the same pattern.
 
 ## Verification
 
-The `DB tests` workflow applies every migration to a fresh local Supabase database and runs both SQL test files on every change under `supabase/`. The tests use Clerk-style text ids and set the JWT claims directly, so they do not depend on Clerk being reachable.
+The `DB tests` workflow applies every migration to a fresh local Supabase database and runs every SQL test file on every change under `supabase/`. The tests use Clerk-style text ids and set the JWT claims directly, so they do not depend on Clerk being reachable.
 
 ## Known limitations
 
-- The Supabase security advisor warns that `create_vendor`, `is_vendor_member`, `is_vendor_owner`, `can_write_vendor_files` and `current_user_id` are callable through `/rest/v1/rpc`. `create_vendor` is intended. The helpers only report on the caller's own membership; moving them to a non-exposed schema is a possible later hardening.
+- The Supabase security advisor warns that `create_vendor`, `update_vendor_profile`, `is_vendor_member`, `is_vendor_owner`, `can_write_vendor_files` and `current_user_id` are callable through `/rest/v1/rpc`. `create_vendor` and `update_vendor_profile` are intended and check the caller themselves. The helpers only report on the caller's own membership; moving them to a non-exposed schema is a possible later hardening.
 - Supabase's own email sign-up can still issue tokens that satisfy these policies. Turn off new sign-ups in the Supabase Auth settings once Clerk is the only login, so every account goes through Clerk.
-- Suspended vendors can still read their files; only uploads are blocked.
+- Suspended vendors can still read their files; only uploads are blocked. They can also still edit their profile.
 - File content is not scanned and MIME type is enforced by bucket settings, so deeper upload validation belongs in Phase 6.
 - No limit on how many vendors one user can create. Rate limiting comes with the API work.
-- Vendor category, profile and settings belong to Phase 4.

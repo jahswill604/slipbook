@@ -1,4 +1,7 @@
 -- Vendor category and profile tests (Phase 4, task 1).
+-- Profile edits by owners now go through update_vendor_profile (Phase 4,
+-- task 3); its tests are in vendor_settings.sql. Here we only check that the
+-- direct UPDATE path stays closed.
 -- Run AFTER applying every migration in supabase/migrations, in a
 -- DEVELOPMENT Supabase project only (SQL editor or psql as the postgres role).
 -- Everything runs in one transaction and is rolled back at the end.
@@ -137,48 +140,21 @@ begin
   end;
 end $$;
 
--- ===== Alice (owner of A) edits the profile =====
-do $$
-declare n int; v record;
-begin
-  update public.vendors
-    set phone = '+2348055550000', address = '99 New Road', category_code = 'general_retail'
-    where id = current_setting('test.vendor_a')::uuid;
-  get diagnostics n = row_count;
-  if n <> 1 then raise exception 'FAIL: owner could not edit own profile'; end if;
-
-  select * into v from public.vendors where id = current_setting('test.vendor_a')::uuid;
-  if v.phone <> '+2348055550000' or v.address <> '99 New Road' or v.category_code <> 'general_retail' then
-    raise exception 'FAIL: profile edit did not stick';
-  end if;
-
-  update public.vendors set phone = '+2340000000000'
-    where id = current_setting('test.vendor_b')::uuid;
-  get diagnostics n = row_count;
-  if n <> 0 then raise exception 'FAIL: alice edited vendor B''s profile'; end if;
-end $$;
-
+-- ===== Direct profile edits stay closed (owner, staff and other vendors) =====
 do $$
 begin
   begin
-    update public.vendors set category_code = 'not_a_category'
+    update public.vendors set phone = '+2348055550000', address = '99 New Road', category_code = 'general_retail'
       where id = current_setting('test.vendor_a')::uuid;
-    raise exception 'FAIL: owner set an unknown category';
-  exception when foreign_key_violation then null;
+    raise exception 'FAIL: owner edited the profile directly';
+  exception when insufficient_privilege then null;
   end;
 
   begin
-    update public.vendors set phone = '12345'
-      where id = current_setting('test.vendor_a')::uuid;
-    raise exception 'FAIL: owner set an invalid phone';
-  exception when check_violation then null;
-  end;
-
-  begin
-    update public.vendors set address = ''
-      where id = current_setting('test.vendor_a')::uuid;
-    raise exception 'FAIL: owner set a blank address';
-  exception when check_violation then null;
+    update public.vendors set phone = '+2340000000000'
+      where id = current_setting('test.vendor_b')::uuid;
+    raise exception 'FAIL: alice edited vendor B directly';
+  exception when insufficient_privilege then null;
   end;
 
   begin
@@ -190,18 +166,18 @@ begin
 end $$;
 reset role;
 
--- ===== Carol (staff of A) cannot edit the profile =====
 select set_config('request.jwt.claims',
   '{"sub":"user_test_carol","role":"authenticated"}', true);
 set local role authenticated;
 
 do $$
-declare n int;
 begin
-  update public.vendors set phone = '+2348000000000', address = 'staff edit'
-    where id = current_setting('test.vendor_a')::uuid;
-  get diagnostics n = row_count;
-  if n <> 0 then raise exception 'FAIL: staff member edited the profile'; end if;
+  begin
+    update public.vendors set phone = '+2348000000000', address = 'staff edit'
+      where id = current_setting('test.vendor_a')::uuid;
+    raise exception 'FAIL: staff member edited the profile directly';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 reset role;
 
