@@ -25,6 +25,15 @@ Status: Phase 0 threat model and planned controls. Controls are marked implement
 - Known limitation: signed-out requests to a protected page get the static shell with status 200 and a streamed redirect (Partial Prerendering). No protected content is sent. API routes and server actions must return 401 themselves.
 - Not yet verified with a real Clerk instance. Supabase's own email sign-up must be switched off once Clerk is live (see the roadmap).
 
+## Business profile edits (implemented, Phase 4 task 3)
+
+- Signed-in users have no direct `UPDATE` privilege on `public.vendors`. It was revoked so that every profile edit goes through `update_vendor_profile()` and leaves an audit entry. The `vendors_update_owner` RLS policy stays as defence in depth but cannot be used by clients without the privilege.
+- `update_vendor_profile()` is `SECURITY DEFINER` with an empty `search_path`, executable by `authenticated` only (not `anon`, not `public`). It checks in this order: signed in (28000), caller owns the vendor (42501), valid input (22023), vendor not suspended (55000).
+- A suspended vendor cannot edit its profile. This is enforced in the database, not only in the UI, because suspension is a platform-admin decision. Staff and other vendors still get the ownership refusal, so the status of someone else's vendor is never revealed.
+- Each change writes a `vendor.profile_updated` entry to `audit_logs` listing the changed field names only (`name`, `category`, `phone`, `address`), never the values. Saving without changes writes nothing.
+- The server action takes the vendor from the caller's own membership and ignores any vendor id in the form.
+- Tests: `supabase/tests/vendor_settings.sql` and `supabase/tests/vendor_suspended.sql` (database), `src/app/settings/actions.test.ts` (action).
+
 ## Logging rules and known limitation
 
 - Use `getLogger()` from `src/lib/logger.ts`. It redacts by key name (customer, phone, email, address, token, password, authorization and similar) and logs only the type of an `Error`, never its message.
@@ -38,7 +47,7 @@ Collected customer data is limited to what appears on the receipt: name, phone, 
 
 ## Audit
 
-Admin access to vendor data, template approvals, receipt approvals, status changes and job retries are written to `audit_logs`.
+Admin access to vendor data, template approvals, receipt approvals, status changes and job retries are written to `audit_logs`. Vendor profile edits are already written (see above).
 
 ## Reporting a vulnerability
 

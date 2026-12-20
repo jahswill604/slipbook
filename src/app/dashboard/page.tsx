@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import { ROUTES } from "@/config/routes";
@@ -18,6 +19,12 @@ export default async function DashboardPage() {
       <p className="text-base text-slate-500">
         Your business is set up. Receipt template setup arrives in Phase 5.
       </p>
+      <Link
+        href={ROUTES.settings}
+        className="inline-flex min-h-11 items-center text-base font-semibold text-primary hover:underline"
+      >
+        Business settings
+      </Link>
       <UserButton />
     </main>
   );

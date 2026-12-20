@@ -57,18 +57,37 @@ begin
   if n <> 0 then raise exception 'FAIL: alice can read vendor B members'; end if;
 end $$;
 
+-- Clients cannot UPDATE vendors directly any more; the owner edits through
+-- update_vendor_profile() (detailed tests in vendor_settings.sql).
 do $$
-declare n int;
 begin
-  update public.vendors set name = 'hacked'
-    where id = current_setting('test.vendor_b')::uuid;
-  get diagnostics n = row_count;
-  if n <> 0 then raise exception 'FAIL: alice updated vendor B'; end if;
+  begin
+    update public.vendors set name = 'hacked'
+      where id = current_setting('test.vendor_b')::uuid;
+    raise exception 'FAIL: alice updated vendor B directly';
+  exception when insufficient_privilege then null;
+  end;
 
-  update public.vendors set name = 'Alice Gadgets Ltd'
-    where id = current_setting('test.vendor_a')::uuid;
-  get diagnostics n = row_count;
-  if n <> 1 then raise exception 'FAIL: owner could not rename own vendor'; end if;
+  begin
+    update public.vendors set name = 'Alice Gadgets Ltd'
+      where id = current_setting('test.vendor_a')::uuid;
+    raise exception 'FAIL: owner updated own vendor directly';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    perform public.update_vendor_profile(current_setting('test.vendor_b')::uuid,
+      'hacked', 'other', '+2348031234567', '1 Test Street');
+    raise exception 'FAIL: alice edited vendor B through the function';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform public.update_vendor_profile(current_setting('test.vendor_a')::uuid,
+    'Alice Gadgets Ltd', 'other', '+2348031234567', '1 Test Street');
+  if (select name from public.vendors where id = current_setting('test.vendor_a')::uuid)
+       <> 'Alice Gadgets Ltd' then
+    raise exception 'FAIL: owner could not rename own vendor';
+  end if;
 end $$;
 
 do $$
@@ -128,10 +147,19 @@ begin
   select count(*) into n from public.vendors;
   if n <> 1 then raise exception 'FAIL: carol sees % vendors, expected 1', n; end if;
 
-  update public.vendors set name = 'staff rename'
-    where id = current_setting('test.vendor_a')::uuid;
-  get diagnostics n = row_count;
-  if n <> 0 then raise exception 'FAIL: staff member renamed the vendor'; end if;
+  begin
+    update public.vendors set name = 'staff rename'
+      where id = current_setting('test.vendor_a')::uuid;
+    raise exception 'FAIL: staff member renamed the vendor directly';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    perform public.update_vendor_profile(current_setting('test.vendor_a')::uuid,
+      'staff rename', 'other', '+2348031234567', '1 Test Street');
+    raise exception 'FAIL: staff member renamed the vendor through the function';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 reset role;
 

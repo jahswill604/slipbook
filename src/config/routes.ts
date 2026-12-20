@@ -9,6 +9,7 @@ export const ROUTES = {
   signUp: "/sign-up",
   dashboard: "/dashboard",
   onboarding: "/onboarding",
+  settings: "/settings",
   health: "/api/health",
 } as const;
 
