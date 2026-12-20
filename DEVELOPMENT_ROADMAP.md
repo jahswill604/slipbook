@@ -11,7 +11,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | Done (tasks 1 to 4) |
 | 3 | Auth with Clerk: sign-in, sign-up, logout, password reset, sessions, protected routes | Done (verified live on the dev project, see HANDOFF.md) |
 | 4 | Vendor management: registration, categories, profile, membership, settings | In progress (tasks 1 to 3 done and most audit follow-ups merged; staff membership not started) |
-| 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | In progress (task 1 sample upload and task 1b invoice wording built, awaiting review) |
+| 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | In progress (tasks 1, 1b, the Groq adapter and the analysis-runs table are merged; task 2a is on a branch awaiting checks) |
 | 6 | Invoice ingestion: upload UI, private storage, validation, jobs, status | Not started |
 | 7 | AI extraction: adapter, structured output, validation, uncertainty, duplicates | Not started |
 | 8 | Review and approval UI | Not started |
@@ -34,7 +34,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 - Task 3 (done): validated public Supabase env (`src/lib/supabase/public-env.ts`); rejects secret and service-role keys.
 - Task 4 (done): `DB tests` workflow (`.github/workflows/db-tests.yml`) starts a throwaway local Supabase stack, applies all migrations and runs `supabase/tests/*.sql`. See `TESTING.md`.
 - Open follow-up: pin the Supabase CLI version in `db-tests.yml` (still `latest` until the owner edits the workflow by hand; the integration used for pull requests cannot change workflow files. Use 3.7.0, the version of the last green run).
-- Not yet created, by design: invoices, customers, templates, jobs and related tables. They are added in the phases that use them (5, 6, 7, 10), each with its own migration, RLS policies and isolation tests.
+- Not yet created, by design: invoices, customers, jobs and related tables. They are added in the phases that use them (6, 7, 10), each with its own migration, RLS policies and isolation tests.
 
 ## Phase 3 tasks
 
@@ -56,15 +56,21 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 - Task 2 (done, PR #14): `/onboarding` (business details, then business type), `createBusinessAction`, shared profile validation with E.164 phone normalisation (`src/lib/vendors/profile.ts`), membership lookup (`src/lib/vendors/membership.ts`), dashboard redirect for users with no business. One business per account in V1.
 - Task 3 (done, PR #17, test fix PR #18): `/settings` business profile page. Owners edit name, category, phone and address through the audited `update_vendor_profile()` function (migration `20261220000003_update_vendor_profile.sql`); staff see the details read-only. Direct `UPDATE` on `vendors` is revoked from clients. Other settings tabs in the design (Invoice Template, Account Settings, Usage & Plan) are not built yet and are not shown.
 - Not started: vendor membership (staff invites, role changes, removal). The roadmap lists staff invite as a missing screen to design first.
-- Task 4 audit follow-ups (done): PR #19 adds a partial unique index so one user can own only one business (migration `20261220000005_one_owner_membership.sql`, applied to the dev project, test `vendor_one_owner.sql`); the onboarding action sends a unique violation to the dashboard. PR #20 added `DEPLOYMENT.md` and `API_DOCUMENTATION.md`. PR #21 added Dependabot.
+- Task 4 audit follow-ups (done): PR #19 adds a partial unique index so one user can own only one business (migration `20261220000005_one_owner_membership.sql`, applied to the dev project, test `vendor_one_owner.sql`); the onboarding action sends a unique violation to the dashboard. PR #20 added `DEPLOYMENT.md` and `API_DOCUMENTATION.md`. PR #21 added Dependabot. PR #28 audit docs cleanup and PR #29 (dashboard shows the real business status) are merged.
 - Open follow-up: end-to-end check of `/settings` on live Clerk (owner edit, staff read-only).
 - Open follow-up: `vendors.status` is still `pending` for every new business and there is no screen or process to activate one yet (Phase 11, manual pilot activation).
 
 ## Phase 5 tasks
 
-- Task 1 (built, branch `feat/phase-5-sample-upload`): invoice sample upload. Migration `20261220000006_template_samples.sql`, `/template/sample`, signed-URL upload, byte-level file check, SQL and Vitest tests. Pending vendors may upload; suspended vendors may not.
-- Task 1b (built, branch `feat/phase-5-invoice-wording`): on-screen wording says "invoice", driven by `DOCUMENT_LABEL` in `src/config/brand.ts`. No database renames.
-- Task 2 (next): AI analysis of the sample into a structured template definition. Must handle the invoice features in the next section.
+- Task 1 (done, PR #30): invoice sample upload. Migration `20261220000006_template_samples.sql`, `/template/sample`, signed-URL upload, byte-level file check, SQL and Vitest tests. Pending vendors may upload; suspended vendors may not.
+- Task 1b (done, PR #31): on-screen wording says "invoice", driven by `DOCUMENT_LABEL` in `src/config/brand.ts`. No database renames.
+- Groq AI adapter (done, PR #32): `src/integrations/ai`, provider-independent, typed errors, caller-supplied validation.
+- Task 2 is split so each piece stays small and reviewable:
+  - 2a (built, branch `feat/phase-5-template-definition`): structured template definition (`src/lib/templates/definition.ts`), its validator (`definition-validate.ts`), the JSON Schema for the model (`definition-schema.ts`), the standard fallback template and tests. No AI call, no database change, no new dependency.
+  - 2b (next): a server function that sends the sample to Groq with the 2a schema and validates the reply with `validateForAdapter`. Needs HEIC converted to JPEG first. Falls back to `FALLBACK_TEMPLATE` on failure. Needs `GROQ_API_KEY` in Vercel.
+  - 2c (done, PR #33): table for analysis runs, audited functions and SQL test.
+  - 2d: the "Analysing your invoice" screen and the template preview.
+- Later in Phase 5: template editing, approval, versioning (immutable approved versions).
 
 ### What a real invoice looks like (requirements for tasks 2 onward)
 
@@ -100,17 +106,24 @@ Based on a blank invoice book from a pilot-market shop (Eden Kiddies Baby Shop, 
 | 2026-12-20 | One owner membership per user is a database rule | A partial unique index stops extra businesses from double taps or direct calls; staff roles are not limited |
 | 2026-12-20 | Pending vendors may upload a template sample; suspended vendors may not | Sample upload is part of onboarding and gives no access to anything else (owner approved) |
 | 2026-12-20 | The product handles invoices; screens say "invoice" via `DOCUMENT_LABEL`; database names keep "receipt" | The pilot market uses carbon-copy invoice books (owner shared a real one); renaming tables adds migration risk for no user-facing value |
+| 2026-12-20 | The product name is Slipbook; the "Receiptly" name and wording on the design board are replaced | Owner decision. The board's layout, colours and components stay |
+| 2026-12-20 | AI provider is Groq behind the adapter, not OpenAI | Owner choice; the adapter keeps the provider replaceable |
+| 2026-12-20 | Template definition is generic typed element lists with a `schemaVersion`, per-element provenance and a `sourceRegion`, and `documentType` is always `invoice` | One shop's invoice book is a test fixture, not the model. Versioning lets approved templates be migrated; provenance lets the vendor confirm what the AI was unsure about |
+| 2026-12-20 | Template text comes from the sample or a binding, never generated; a logo is only a region of the sample | The brief forbids inventing business details or a logo. The standard fallback template has bindings and no logo |
+| 2026-12-20 | Template text may not contain markup or links | It is drawn into PDFs. A printed website address is therefore rejected until a safe link field is added |
 
 ## Audit follow-ups still open (2026-12-20)
 
-- Dashboard still says "Your business is set up" for a pending business; the fix is on branch `fix/dashboard-vendor-status`, waiting for its pull request to be submitted.
 - Protect `main` in GitHub (require a pull request and the `checks` and `db-tests` statuses); turn on secret scanning. Owner action in GitHub settings.
 - Turn off new email sign-ups in Supabase Auth. Owner action in the Supabase dashboard.
 - `ci.yml` should use `npm ci`, and `db-tests.yml` should pin the CLI. Owner edit by hand (workflow files).
 - Security headers (CSP, frame, HSTS, referrer policy) in `next.config.ts`; needs Clerk allowances, so its own task before production.
 - Decide before Phase 6 whether there is a per-vendor storage quota (the pending-vendor question is decided: pending vendors may upload samples).
 - Close stale pull request #5 (old Phase 2 branch).
-- CHANGELOG.md has no entry yet for PRs #19 to #21 and this cleanup.
+- Open Dependabot pull requests #24, #25 and #26. #26 (TypeScript 5.9 to 7.0) is a major jump: merge only after CI and a local build pass.
+- Rotate the Groq key that was pasted in chat; set `GROQ_API_KEY` in Vercel (server-side only) and a spend limit in the Groq console before the first live call.
+- Apply the sample-upload and analysis-runs migrations to the dev Supabase project and do the live isolation check with a second test account.
+- CHANGELOG.md has no entry yet for PRs #19 to #21 and the cleanup.
 
 ## Screens in the design versus gaps
 
