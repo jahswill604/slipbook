@@ -22,6 +22,12 @@ export default async function DashboardPage() {
         {describeVendorStatus(status)}
       </p>
       <Link
+        href={ROUTES.templateSample}
+        className="inline-flex min-h-11 items-center text-base font-semibold text-primary hover:underline"
+      >
+        Receipt sample
+      </Link>
+      <Link
         href={ROUTES.settings}
         className="inline-flex min-h-11 items-center text-base font-semibold text-primary hover:underline"
       >
