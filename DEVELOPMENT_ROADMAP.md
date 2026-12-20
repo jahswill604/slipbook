@@ -10,7 +10,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 1 | Foundation: Next.js scaffold, config, design tokens, shared components, routing, error handling, logging, CI | Done |
 | 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | Done (tasks 1 to 4) |
 | 3 | Auth with Clerk: sign-in, sign-up, logout, password reset, sessions, protected routes | In progress (tasks 1 to 3 done; task 4a database for Clerk ids done; task 4b app integration next) |
-| 4 | Vendor management: registration, categories, profile, membership, settings | In progress (task 1 database and task 2 onboarding screens done; task 3 profile and settings next) |
+| 4 | Vendor management: registration, categories, profile, membership, settings | In progress (tasks 1 to 3 done: database, onboarding screens, profile and settings; staff membership not started) |
 | 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | Not started |
 | 6 | Receipt ingestion: upload UI, private storage, validation, jobs, status | Not started |
 | 7 | AI extraction: adapter, structured output, validation, uncertainty, duplicates | Not started |
@@ -55,9 +55,10 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 
 - Task 1 (done, PR #13): `vendor_categories`, vendor `category_code`, `phone` and `address`, owner edit rights on those columns and `name`, four-argument `create_vendor`, SQL tests.
 - Task 2 (done, PR #14): `/onboarding` (business details, then business type), `createBusinessAction`, shared profile validation with E.164 phone normalisation (`src/lib/vendors/profile.ts`), membership lookup (`src/lib/vendors/membership.ts`), dashboard redirect for users with no business. One business per account in V1.
-- Task 3 (next): vendor profile and settings page so an owner can edit name, category, phone and address.
-- Open follow-up: the owner-edit path writes `vendors` directly under RLS, which leaves no `audit_logs` entry (`audit_logs` is server-write only). Task 3 needs a database function that checks ownership, validates, updates and logs `vendor.profile_updated`.
-- Open follow-up: end-to-end check on live Clerk (sign up, onboarding, dashboard), same as the Phase 3 follow-up.
+- Task 3 (done, this PR): `/settings` business profile page. Owners edit name, category, phone and address through the audited `update_vendor_profile()` function (migration `20261220000003_update_vendor_profile.sql`); staff see the details read-only. Direct `UPDATE` on `vendors` is revoked from clients. Other settings tabs in the design (Receipt Template, Account Settings, Usage & Plan) are not built yet and are not shown.
+- Not started: vendor membership (staff invites, role changes, removal). The roadmap lists staff invite as a missing screen to design first.
+- Open follow-up: end-to-end check on live Clerk (sign up, onboarding, dashboard, settings), same as the Phase 3 follow-up.
+- Open follow-up: `vendors.status` is still `pending` for every new business and there is no screen or process to activate one yet (Phase 11, manual pilot activation).
 
 ## Decisions log
 
@@ -76,6 +77,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 2026-12-20 | User ids are text Clerk ids with no foreign key | Clerk ids are not UUIDs and Clerk users are not in `auth.users` |
 | 2026-12-20 | One business per account in V1 | Keeps onboarding and the dashboard single-workspace; multi-business switching is not in the V1 brief |
 | 2026-12-20 | Phone numbers stored as E.164, +234 assumed when no country code is typed | Database constraint requires E.164; pilot market is Nigeria; ambiguous numbers are rejected, not guessed |
+| 2026-12-20 | Profile edits go through `update_vendor_profile()`; direct UPDATE on `vendors` revoked | Every edit must leave an audit entry, and clients cannot write `audit_logs`; the function logs field names only, never values |
 
 ## Screens in the design versus gaps
 
