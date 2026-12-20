@@ -42,7 +42,8 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 - Task 2 (done, PR #9): session-refresh proxy (`src/proxy.ts`). To be replaced by Clerk middleware in task 4b.
 - Task 3 (done, PR #10): email and password registration, login and `/auth/confirm` on Supabase Auth. To be replaced by Clerk in task 4b.
 - Task 4a (this PR): database identifies users by Clerk user id (migration `20261220000001_clerk_user_ids.sql`), tests updated. Clerk development app "Slipbook" created, with `role: authenticated` added to its session token.
-- Task 4b (next): `@clerk/nextjs`, `ClerkProvider`, Clerk middleware, sign-in and sign-up pages, logout, protected routes, Supabase clients that send the Clerk token. Removes the Supabase-auth pages, actions, `/auth/confirm`, session proxy and `@supabase/ssr`.
+- Task 4b step 1 (done): old Supabase-auth pages, actions, `/auth/confirm` and session proxy deleted. `@supabase/ssr` and the Supabase clients remain until step 2.
+- Task 4b step 2 (next): `@clerk/nextjs`, `ClerkProvider`, Clerk middleware, sign-in and sign-up pages, logout, protected routes, Supabase clients that send the Clerk token. Removes the Supabase-auth pages, actions, `/auth/confirm`, session proxy and `@supabase/ssr`.
 - Manual steps for the owner (dashboards, not in code):
   - Supabase dashboard, Authentication, Third-Party Auth: add Clerk with the Clerk domain `blessed-grouse-4835.clerk.accounts.dev`.
   - Vercel: set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` (the secret key comes from the Clerk dashboard and must never be committed).
