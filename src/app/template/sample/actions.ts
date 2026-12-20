@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { DOCUMENT_LABEL } from "@/config/brand";
 import { ROUTES } from "@/config/routes";
 import { requireUserId } from "@/lib/auth/session";
 import { getLogger } from "@/lib/logger";
@@ -16,7 +17,7 @@ import { getCurrentMembership } from "@/lib/vendors/membership";
 import type { BeginUploadResult, SampleActionResult } from "./types";
 
 /*
- * Server actions for the receipt sample upload.
+ * Server actions for the invoice sample upload.
  *
  * The browser uploads the file straight to private storage through a signed URL,
  * so these actions never receive the file itself. What they do:
@@ -47,6 +48,7 @@ const GENERIC = "Something went wrong. Please try again.";
 const INVALID_FILE =
   "Choose a photo or scan in JPEG, PNG, WebP or HEIC format, up to 10 MB.";
 const NOT_FOUND = "We could not find that upload. Please try again.";
+const OWNER_ONLY = `Only the business owner can upload an ${DOCUMENT_LABEL.singular} sample.`;
 
 function fail(message: string): { ok: false; message: string } {
   return { ok: false, message };
@@ -58,7 +60,7 @@ function messageForDbError(code: string | undefined): string {
     case "28000":
       return "Your session could not be verified. Sign out, sign in again and retry.";
     case "42501":
-      return "Only the business owner can upload a receipt sample.";
+      return OWNER_ONLY;
     case "55000":
       return "Your business is suspended, so uploads are paused.";
     case "54000":
@@ -84,7 +86,7 @@ async function loadOwner(
   }
   if (!membership) redirect(ROUTES.onboarding);
   if (membership.role !== "owner") {
-    return fail("Only the business owner can upload a receipt sample.");
+    return fail(OWNER_ONLY);
   }
   return { ok: true, vendorId: membership.vendorId };
 }

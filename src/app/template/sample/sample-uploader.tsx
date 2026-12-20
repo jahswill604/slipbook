@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DOCUMENT_LABEL } from "@/config/brand";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   MAX_SAMPLES_PER_VENDOR,
@@ -32,7 +33,7 @@ type Phase = "idle" | "preparing" | "uploading" | "checking";
 
 const PHASE_TEXT: Record<Exclude<Phase, "idle">, string> = {
   preparing: "Preparing your upload…",
-  uploading: "Uploading your receipt…",
+  uploading: `Uploading your ${DOCUMENT_LABEL.singular}…`,
   checking: "Checking the file…",
 };
 
@@ -131,7 +132,7 @@ export function SampleUploader({ canUpload, samples, slotsLeft }: Props) {
       }
 
       clearChoice();
-      setNotice("Your receipt sample was uploaded.");
+      setNotice(`Your ${DOCUMENT_LABEL.singular} sample was uploaded.`);
       router.refresh();
     } catch {
       if (sampleId) await cancelSampleUploadAction(sampleId).catch(() => undefined);
@@ -184,8 +185,8 @@ export function SampleUploader({ canUpload, samples, slotsLeft }: Props) {
         <Card className="p-6">
           <h2 className="text-lg font-semibold text-foreground">Add a sample</h2>
           <p className="mt-1 text-sm text-muted">
-            JPEG, PNG, WebP or HEIC, up to 10 MB. Lay the receipt flat in good light so every
-            line is readable.
+            JPEG, PNG, WebP or HEIC, up to 10 MB. Lay the {DOCUMENT_LABEL.singular} flat in good
+            light so every line is readable.
           </p>
 
           {full ? (
@@ -220,7 +221,7 @@ export function SampleUploader({ canUpload, samples, slotsLeft }: Props) {
                 capture="environment"
                 className="sr-only"
                 tabIndex={-1}
-                aria-label="Take a photo of a receipt"
+                aria-label={`Take a photo of an ${DOCUMENT_LABEL.singular}`}
                 onChange={choose}
               />
               <input
@@ -229,7 +230,7 @@ export function SampleUploader({ canUpload, samples, slotsLeft }: Props) {
                 accept="image/jpeg,image/png,image/webp,image/heic,.heic"
                 className="sr-only"
                 tabIndex={-1}
-                aria-label="Choose a receipt photo from your gallery or files"
+                aria-label={`Choose an ${DOCUMENT_LABEL.singular} photo from your gallery or files`}
                 onChange={choose}
               />
 
@@ -239,7 +240,7 @@ export function SampleUploader({ canUpload, samples, slotsLeft }: Props) {
                     // eslint-disable-next-line @next/next/no-img-element -- a local blob preview; next/image cannot optimise it
                     <img
                       src={previewUrl}
-                      alt="Preview of the receipt you chose"
+                      alt={`Preview of the ${DOCUMENT_LABEL.singular} you chose`}
                       className="max-h-80 w-full rounded-lg border border-border bg-background object-contain"
                     />
                   ) : (
@@ -280,7 +281,7 @@ export function SampleUploader({ canUpload, samples, slotsLeft }: Props) {
         </Card>
       ) : (
         <p className="text-sm text-muted">
-          Only the business owner can add or remove receipt samples.
+          Only the business owner can add or remove {DOCUMENT_LABEL.singular} samples.
         </p>
       )}
 

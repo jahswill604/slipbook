@@ -6,6 +6,10 @@ Source: the supplied UI design board. Hex values below were read from the image 
 
 Clean, modern, trustworthy SaaS. Mobile-first. Professional and business-friendly. Brand name and logo are configuration values (the design lists the logo as replaceable).
 
+## Document naming
+
+The design board says "receipt" throughout (Receipt Library, Receipt Detail, PDF Receipt). The documents the pilot vendors actually use are carbon-copy invoice books, so on-screen wording says "invoice" (decided 2026-12-20). The word comes from `DOCUMENT_LABEL` in `src/config/brand.ts`; screens must build their copy from it rather than typing "receipt" or "invoice". Layouts and components from the board are unchanged.
+
 ## Colour tokens
 
 | Token | Value | Use |
@@ -35,13 +39,13 @@ Inter. Display 32 bold, page heading 24 bold, section heading 20 semibold, card 
 
 ## Components to build
 
-Buttons (primary, secondary, icon), inputs (text, search, dropdown, date), checkboxes, cards, upload zone, tabs, status badges, filter chips, pagination, modal and confirm dialog, toasts, tables, navigation (mobile bottom or drawer, desktop sidebar), receipt preview, empty, loading and error states.
+Buttons (primary, secondary, icon), inputs (text, search, dropdown, date), checkboxes, cards, upload zone, tabs, status badges, filter chips, pagination, modal and confirm dialog, toasts, tables, navigation (mobile bottom or drawer, desktop sidebar), invoice preview, empty, loading and error states.
 
 ## Screen inventory
 
 Auth: welcome, login, register, forgot password.
 Onboarding: business info, category, sample upload, template analysis, template approval.
-Vendor: dashboard, upload, AI processing, review, receipt library, receipt detail, customer directory, customer profile, settings.
+Vendor: dashboard, upload, AI processing, review, invoice library, invoice detail, customer directory, customer profile, settings.
 Admin: dashboard, vendors, processing jobs, usage.
 
 ## Notes

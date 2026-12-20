@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
+import { DOCUMENT_LABEL } from "@/config/brand";
 import { ROUTES } from "@/config/routes";
 import { requireUserId } from "@/lib/auth/session";
 import { getCurrentMembership } from "@/lib/vendors/membership";
@@ -25,7 +26,7 @@ export default async function DashboardPage() {
         href={ROUTES.templateSample}
         className="inline-flex min-h-11 items-center text-base font-semibold text-primary hover:underline"
       >
-        Receipt sample
+        Add an {DOCUMENT_LABEL.singular} sample
       </Link>
       <Link
         href={ROUTES.settings}
