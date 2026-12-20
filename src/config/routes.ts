@@ -11,6 +11,7 @@ export const ROUTES = {
   onboarding: "/onboarding",
   settings: "/settings",
   settingsBranding: "/settings/branding",
+  invoiceDetails: "/settings/invoice-details",
   templateSample: "/template/sample",
   health: "/api/health",
 } as const;
