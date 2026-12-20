@@ -10,7 +10,7 @@ Rule for every item: BUILD, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROV
 | 1 | Foundation: Next.js scaffold, config, design tokens, shared components, routing, error handling, logging, CI | Done |
 | 2 | Database: schema, migrations, tenant model, roles, RLS, storage policies, security tests | Done (tasks 1 to 4) |
 | 3 | Auth with Clerk: sign-in, sign-up, logout, password reset, sessions, protected routes | In progress (tasks 1 to 3 done; task 4a database for Clerk ids done; task 4b app integration next) |
-| 4 | Vendor management: registration, categories, profile, membership, settings | Not started |
+| 4 | Vendor management: registration, categories, profile, membership, settings | In progress (task 1 database done) |
 | 5 | Template recreation: sample upload, AI analysis, definition, preview, editing, approval, versioning | Not started |
 | 6 | Receipt ingestion: upload UI, private storage, validation, jobs, status | Not started |
 | 7 | AI extraction: adapter, structured output, validation, uncertainty, duplicates | Not started |
