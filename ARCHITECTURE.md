@@ -20,13 +20,13 @@ Status: proposed in Phase 0, pending approval of each phase.
 | Auth | Clerk | Email and password for V1 (phone login deferred, see roadmap decisions). Supabase accepts the Clerk session token as a third-party auth provider, so RLS sees the Clerk user id |
 | Files | Supabase Storage | Private buckets, signed URLs only |
 | Jobs | Supabase Queues (pgmq) plus a worker route/Edge Function | Retries, visibility timeout, dead-letter |
-| AI | OpenAI vision model behind an adapter | Output validated with Zod |
+| AI | Groq vision model behind an adapter (`src/integrations/ai`) | The model's output is untrusted. The caller's `validate` function checks it. Validators are hand-written for now; no schema library is installed |
 | PDF | @react-pdf/renderer (server-side) | Avoids headless Chrome on serverless. Revisit if layouts need it |
 | Email | Resend | Transactional only |
 | Errors | Sentry | Phase 12 or earlier |
 | Hosting | Vercel (app), Supabase (data) | Dev, preview, production environments |
 
-The repository was empty at audit time, so this is a greenfield build using the preferred stack.
+Built from scratch on this stack. Clerk (auth) and Groq (AI) replace the Supabase Auth and OpenAI choices in the original brief; see the decisions log in DEVELOPMENT_ROADMAP.md.
 
 ## 3. Domain modules
 
@@ -36,7 +36,7 @@ Each module owns its tables and exposes a small service interface. Other modules
 2. platform-admin
 3. vendors (profile, category, settings)
 4. memberships (roles, permissions)
-5. receipts (+ items, images, duplicates)
+5. invoices (+ items, images, duplicates). Database objects still use the older `receipt` names.
 6. documents (file storage, signed URLs)
 7. extraction (AI adapter, runs, validation)
 8. templates (definition schema, versions, assets, preview)
@@ -57,43 +57,47 @@ Each module owns its tables and exposes a small service interface. Other modules
 - The service-role key exists only in server code and workers, never in browser bundles.
 - Automated tests (Phase 2) must prove a user in vendor A cannot select, insert, update or delete vendor B rows, including through storage.
 
-## 5. Planned tables (detailed in DATABASE_SCHEMA.md in Phase 2)
+## 5. Planned tables (detailed in DATABASE_SCHEMA.md)
 
-users/profiles, vendors, vendor_members, vendor_settings, receipts, receipt_items, receipt_images, customers, receipt_templates, template_versions, template_assets, extraction_runs, processing_jobs, audit_logs, plans, vendor_subscriptions, usage_records, notification_records, integration_connections.
+users/profiles, vendors, vendor_members, vendor_settings, invoices, invoice_items, invoice_images, customers, invoice templates, template_versions, template_assets, extraction_runs, processing_jobs, audit_logs, plans, vendor_subscriptions, usage_records, notification_records, integration_connections.
 
 Each table will be justified with purpose, relationships, indexes and policies. Tables with no V1 use (for example integration_connections) may be deferred.
 
 ## 6. Template engine
 
-A template is a versioned JSON document (the `TemplateDefinition` schema): page size, header block (logo, business name, contact), field blocks, item table columns, totals, footer, colours and fonts from a fixed allowed set.
+A template is a versioned JSON document, the `TemplateDefinition` (`src/lib/templates/definition.ts`, schema version 1). It has no dependency on the AI provider, the database or any screen.
 
-- AI analysis produces a draft `TemplateDefinition` that is validated against the schema.
-- If validation fails or confidence is low, the standard fallback template is used.
-- The renderer takes `TemplateDefinition + receipt data` and produces HTML preview and PDF. It has no dependency on the AI provider.
-- Approved versions are immutable. Each receipt PDF records the template version used, so history is preserved.
-- Logos come only from the uploaded sample (cropped by the vendor), never generated.
+- **Generic, not one shop's layout.** Header lines, customer fields, item-table columns and total lines are lists of typed elements, each with a unique `key`. A column can be a money column printed as two columns (for example naira and kobo) through `splitMinorUnit`; a vendor with one amount column, tax or discount uses the same schema.
+- **Document type is always `invoice`.** A printed title such as "Sales Receipt" is stored as text exactly as seen.
+- **Never invent.** Text is copied as seen, or comes from a `binding` (vendor name, address, phone, email, invoice number) filled in at render time. A logo is a marked region of the sample, never generated.
+- **Provenance on every element.** `source` (seen, inferred, fallback), `confidence`, `needsConfirmation` and a `sourceRegion` that points into the sample image. Low confidence or `inferred` forces `needsConfirmation`, so the vendor reviews it.
+- **Page.** A preset (A4 or A5, portrait or landscape) or a bounded custom size in millimetres. Positions are fractions between 0 and 1.
+- **Validation** (`definition-validate.ts`) rebuilds the definition from known fields only, rejects out-of-range numbers, bad colours, oversize lists, duplicate keys, markup and links in text, strips control and invisible characters, and returns field-level issues that never contain the offending value. It plugs into the AI adapter's `validate` hook. `definition-schema.ts` holds the JSON Schema sent to the model; it guides the model and is not a security check.
+- **Fallback.** `FALLBACK_TEMPLATE` is a validated standard layout with no logo and no business details (bindings only). It is used when the AI cannot recreate a sample.
+- **Versions.** Every definition carries `schemaVersion` so older approved templates can be migrated. Approved versions are immutable, and each invoice PDF records the template version used.
 
-## 7. Receipt pipeline
+The renderer takes `TemplateDefinition + invoice data` and produces an HTML preview and a PDF.
+
+## 7. Invoice pipeline
 
 1. Client uploads image to a private bucket (signed upload URL, size and type limits, magic-byte check server-side).
-2. A `receipts` row and `processing_jobs` row are created in one transaction with an idempotency key.
+2. An invoice row and `processing_jobs` row are created in one transaction with an idempotency key.
 3. Worker claims the job (visibility timeout), runs extraction through the AI adapter.
 4. Output is validated. Fields get a confidence value. Missing fields stay null. Financial fields below threshold are flagged required-review.
-5. Duplicate candidates are found by receipt number, date, total and customer similarity, plus an image hash.
-6. Status moves to `awaiting_review`. The vendor corrects and approves.
+5. Duplicate candidates are found by invoice number, date, total and customer similarity, plus an image hash.
+6. Status moves to `needs_review`. The vendor corrects and approves.
 7. PDF generation runs as a second job using the approved template version.
-8. Receipt becomes searchable (Postgres full-text plus trigram indexes).
+8. The invoice becomes searchable (Postgres full-text plus trigram indexes).
 
 Job states: `queued, processing, succeeded, failed_retryable, failed_permanent`. Retries use backoff with a maximum attempt count, then dead-letter for admin retry.
 
 ## 8. AI adapter
 
 ```
-interface ReceiptExtractor { extract(image, context): Promise<ExtractionResult> }
-interface TemplateAnalyzer { analyze(image): Promise<TemplateDraft> }
+interface AiProvider { extractStructured<T>(request): Promise<AiResult<T>> }
 ```
 
-The first implementation targets OpenAI. Prompts instruct the model to return null for anything not visible. Results are Zod-validated. Raw provider responses are stored in `extraction_runs` (without logging customer data to application logs).
+The first implementation is Groq (`src/integrations/ai/groq.ts`). Prompts instruct the model to return null for anything not visible; the template validator treats null as absent. Output is checked by the caller's `validate` function (for templates, `validateForAdapter`). Failures are typed errors, never guessed data. Raw provider responses are stored in the analysis-runs table without logging customer data to application logs.
 
 ## 9. Environments
 
@@ -101,7 +105,7 @@ development (local plus a Supabase dev project), preview (per pull request), pro
 
 ## 10. Performance targets (to be measured in Phase 12)
 
-- Receipt list p95 under 500 ms for a vendor with 10,000 receipts.
+- Invoice list p95 under 500 ms for a vendor with 10,000 invoices.
 - Upload acknowledged under 2 s after file transfer.
 - Extraction job completed within 60 s for 95 percent of images (provider dependent).
 
