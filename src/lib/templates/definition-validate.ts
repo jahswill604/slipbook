@@ -212,21 +212,23 @@ function readHex(ctx: Ctx, value: unknown, path: string): string | undefined {
 function readList(
   ctx: Ctx,
   root: Obj,
+  path: string,
   field: string,
   max: number,
   min: number,
 ): unknown[] | undefined {
+  const where = join(path, field);
   const value = get(root, field);
   if (!Array.isArray(value)) {
-    add(ctx, field, "must be a list");
+    add(ctx, where, "must be a list");
     return undefined;
   }
   if (value.length > max) {
-    add(ctx, field, `has ${value.length} entries; the limit is ${max}`);
+    add(ctx, where, `has ${value.length} entries; the limit is ${max}`);
     return undefined;
   }
   if (value.length < min) {
-    add(ctx, field, `needs at least ${min} ${min === 1 ? "entry" : "entries"}`);
+    add(ctx, where, `needs at least ${min} ${min === 1 ? "entry" : "entries"}`);
     return undefined;
   }
   return value;
@@ -415,8 +417,24 @@ function readSignature(
   return { kind: "signature_line", label, ...base };
 }
 
+function readHeaderItem(ctx: Ctx, item: Obj, path: string): HeaderElement | undefined {
+  const kind = get(item, "kind");
+  if (kind === "text") return readTextElement(ctx, item, path);
+  if (kind === "logo") return readLogo(ctx, item, path);
+  add(ctx, join(path, "kind"), "must be one of: text, logo");
+  return undefined;
+}
+
+function readFooterItem(ctx: Ctx, item: Obj, path: string): FooterElement | undefined {
+  const kind = get(item, "kind");
+  if (kind === "text") return readTextElement(ctx, item, path);
+  if (kind === "signature_line") return readSignature(ctx, item, path);
+  add(ctx, join(path, "kind"), "must be one of: text, signature_line");
+  return undefined;
+}
+
 function readHeader(ctx: Ctx, root: Obj): HeaderElement[] | undefined {
-  const list = readList(ctx, root, "header", LIMITS.maxHeaderElements, 0);
+  const list = readList(ctx, root, "", "header", LIMITS.maxHeaderElements, 0);
   if (!list) return undefined;
   const out: HeaderElement[] = [];
   list.forEach((item, index) => {
@@ -425,20 +443,14 @@ function readHeader(ctx: Ctx, root: Obj): HeaderElement[] | undefined {
       add(ctx, path, "must be an object");
       return;
     }
-    const kind = get(item, "kind");
-    const element =
-      kind === "text"
-        ? readTextElement(ctx, item, path)
-        : kind === "logo"
-          ? readLogo(ctx, item, path)
-          : (add(ctx, join(path, "kind"), "must be one of: text, logo"), undefined);
+    const element = readHeaderItem(ctx, item, path);
     if (element) out.push(element);
   });
   return out;
 }
 
 function readFooter(ctx: Ctx, root: Obj): FooterElement[] | undefined {
-  const list = readList(ctx, root, "footer", LIMITS.maxFooterElements, 0);
+  const list = readList(ctx, root, "", "footer", LIMITS.maxFooterElements, 0);
   if (!list) return undefined;
   const out: FooterElement[] = [];
   list.forEach((item, index) => {
@@ -447,21 +459,14 @@ function readFooter(ctx: Ctx, root: Obj): FooterElement[] | undefined {
       add(ctx, path, "must be an object");
       return;
     }
-    const kind = get(item, "kind");
-    const element =
-      kind === "text"
-        ? readTextElement(ctx, item, path)
-        : kind === "signature_line"
-          ? readSignature(ctx, item, path)
-          : (add(ctx, join(path, "kind"), "must be one of: text, signature_line"),
-            undefined);
+    const element = readFooterItem(ctx, item, path);
     if (element) out.push(element);
   });
   return out;
 }
 
 function readCustomerFields(ctx: Ctx, root: Obj): CustomerField[] | undefined {
-  const list = readList(ctx, root, "customerFields", LIMITS.maxCustomerFields, 0);
+  const list = readList(ctx, root, "", "customerFields", LIMITS.maxCustomerFields, 0);
   if (!list) return undefined;
   const out: CustomerField[] = [];
   list.forEach((item, index) => {
@@ -482,7 +487,7 @@ function readCustomerFields(ctx: Ctx, root: Obj): CustomerField[] | undefined {
 }
 
 function readTotals(ctx: Ctx, root: Obj): TotalLine[] | undefined {
-  const list = readList(ctx, root, "totals", LIMITS.maxTotalLines, 1);
+  const list = readList(ctx, root, "", "totals", LIMITS.maxTotalLines, 1);
   if (!list) return undefined;
   const out: TotalLine[] = [];
   list.forEach((item, index) => {
@@ -498,7 +503,7 @@ function readTotals(ctx: Ctx, root: Obj): TotalLine[] | undefined {
       out.push({ label, totalKind, ...base });
     }
   });
-  if (!out.some((line) => line.totalKind === "total") && ctx.issues.length === 0) {
+  if (out.length === list.length && !out.some((line) => line.totalKind === "total")) {
     add(ctx, "totals", "must include a line of kind total");
   }
   return out;
@@ -566,7 +571,7 @@ function readItemTable(ctx: Ctx, root: Obj): ItemTable | undefined {
   }
   const showRuledLines = readOptionalBoolean(ctx, raw, "showRuledLines", path, true);
 
-  const list = readList(ctx, raw, "columns", LIMITS.maxColumns, 1);
+  const list = readList(ctx, raw, path, "columns", LIMITS.maxColumns, 1);
   const columns: TableColumn[] = [];
   if (list) {
     list.forEach((item, index) => {
