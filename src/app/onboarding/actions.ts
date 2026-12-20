@@ -80,6 +80,12 @@ export async function createBusinessAction(
           "Your session could not be verified. Sign out, sign in again and retry.",
       };
     }
+    if (error.code === "23505") {
+      // The database allows one owned business per account. A double tap or a
+      // second tab got there first, so the business exists: go to it.
+      log.info("business already exists for this account");
+      redirect(ROUTES.dashboard);
+    }
     if (error.code === "22023") {
       const field = fieldForRejection(error.message ?? "");
       if (field) return { attempt, errors: { [field]: "Check this and try again." } };
