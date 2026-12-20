@@ -5,6 +5,9 @@
  */
 export const ROUTES = {
   home: "/",
+  signIn: "/sign-in",
+  signUp: "/sign-up",
+  dashboard: "/dashboard",
   health: "/api/health",
 } as const;
 
