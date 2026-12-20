@@ -9,7 +9,19 @@ export type BrandConfig = {
 };
 
 const DEFAULT_NAME = "Slipbook";
-const DEFAULT_TAGLINE = "AI receipt digitisation for businesses";
+const DEFAULT_TAGLINE = "AI invoice digitisation for businesses";
+
+/**
+ * What a vendor's paper documents are called on screen. The pilot market issues
+ * carbon-copy invoice books, so the default is "invoice". Screens build their
+ * wording from this one value (lower case, for use inside sentences). Database
+ * table and function names (for example receipt_template_samples) are internal
+ * and do not change with it.
+ */
+export const DOCUMENT_LABEL = {
+  singular: "invoice",
+  plural: "invoices",
+} as const;
 
 export function getBrand(
   env: Record<string, string | undefined> = process.env,
