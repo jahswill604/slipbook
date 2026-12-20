@@ -9,7 +9,7 @@ Slipbook is a multi-vendor SaaS that turns handwritten and printed receipts into
 Next.js (Cache Components), TypeScript, Tailwind, Vitest, Clerk (auth), Supabase Postgres with RLS (tenancy in our own tables), Vercel, GitHub Actions (CI plus DB-tests workflow).
 
 ## Where things stand (2026-12-20)
-Phases 0 to 2 done. Phase 3 (Clerk auth) verified live. Phase 4: task 1 (vendor profile database) and task 2 (business onboarding, PR #14) done. Next: vendor profile and settings editing.
+Phases 0 to 3 done. Phase 4: tasks 1 to 3 done (database, onboarding, settings) plus audit follow-ups (one owner per user in the database, deployment and API docs, Dependabot; the dashboard status fix is on a branch awaiting its pull request). Staff membership not started. Next: Phase 5, receipt template recreation, starting with sample upload.
 
 ## Feature log
 
@@ -21,9 +21,10 @@ Phases 0 to 2 done. Phase 3 (Clerk auth) verified live. Phase 4: task 1 (vendor 
 - Test data: three test vendors exist in the dev database.
 
 ## Next steps
-1. Vendor profile and settings editing (owners edit category, phone, address; the database already allows it).
-2. Keep CHANGELOG.md and DEVELOPMENT_ROADMAP.md current.
-3. Open follow-ups: pin the Supabase CLI version in `db-tests.yml`; turn off Supabase email sign-ups now that Clerk is live.
+1. Owner actions: protect `main` and turn on secret scanning (GitHub); turn off Supabase email sign-ups; edit `ci.yml` to use `npm ci` and `db-tests.yml` to pin the Supabase CLI to 3.7.0 (workflow files cannot be changed through the pull request integration).
+2. Close stale PR #5.
+3. Security headers task, then Phase 5 (template recreation).
+4. Keep CHANGELOG.md and DEVELOPMENT_ROADMAP.md current.
 
 ## How to work the same way
 - Cycle for every small feature: PLAN, IMPLEMENT, TEST, REVIEW, HANDOFF, COMMIT, PUSH, WAIT FOR APPROVAL. Use a branch and a pull request, as in the repo history.
